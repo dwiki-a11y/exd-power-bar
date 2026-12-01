@@ -1,5 +1,7 @@
 require 'sketchup.rb'
 require 'json'
+require 'tmpdir'
+require 'fileutils'
 
 module EXDPowerBar
   class Tool
@@ -47,6 +49,8 @@ module EXDPowerBar
       @vec_extrude_inch = 20.0 * UNIT_TO_INCH['mm']
       @vec_stroke_inch = 4.0 * UNIT_TO_INCH['mm']
       @vec_mode_3d = 'extrude'
+      @vec_threshold = 128
+      @vec_invert = false
       @vec_origin = Geom::Point3d.new(0, 0, 0)
       @vec_edit_id = nil
       @vec_edit_group = nil
@@ -497,8 +501,10 @@ module EXDPowerBar
         @vec_extrude_inch = rec['extrude'].to_f
         @vec_stroke_inch = rec['stroke_w'].to_f
         @vec_mode_3d = rec['mode_3d'].to_s
+        @vec_threshold = (rec['raster_threshold'] || 128).to_i
+        @vec_invert = !!rec['raster_invert']
         if @vec_path && File.exist?(@vec_path)
-          @vec_parsed = VectorGeometry.load_file(@vec_path, @vec_page, @vec_curve_segs) rescue nil
+          @vec_parsed = VectorGeometry.load_file(@vec_path, @vec_page, @vec_curve_segs, threshold: @vec_threshold, invert: @vec_invert) rescue nil
         end
       end
 
@@ -545,18 +551,48 @@ module EXDPowerBar
     end
 
     def pick_vector_file
-      path = UI.openpanel('Pilih File Vektor (SVG / PDF / AI)', '', 'Vector Files (*.svg;*.pdf;*.ai)|*.svg;*.pdf;*.ai|All Files (*.*)|*.*||')
+      filter = 'Semua Format (*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp)|*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp|Gambar (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Vektor (*.svg;*.pdf;*.ai)|*.svg;*.pdf;*.ai|Semua File (*.*)|*.*||'
+      path = UI.openpanel('Pilih File Vektor / Gambar (SVG / PDF / AI / PNG / JPG)', '', filter)
       return if path.nil? || path.empty?
 
+      @vec_threshold = 128
+      @vec_invert = false
       load_vector_from_path(path, 1, @vec_curve_segs, reset_width: true)
     end
 
-    def load_vector_from_path(path, page, curve_segs, reset_width: false)
-      parsed = VectorGeometry.load_file(path, page, curve_segs)
+    def handle_dropped_vector_file(filename, data_url)
+      ext = File.extname(filename.to_s).downcase
+      unless %w[.svg .pdf .ai .png .jpg .jpeg .bmp].include?(ext)
+        show_dialog_message('Format tidak didukung. Pilih/tarik file .svg, .pdf, .ai, .png, atau .jpg.', true)
+        return
+      end
+
+      raw_b64 = data_url.to_s.sub(/\Adata:[^,]*,/, '')
+      bytes = raw_b64.unpack('m').first
+      raise 'Gagal membaca isi file yang di-drop.' unless bytes && !bytes.empty?
+
+      safe_name = File.basename(filename.to_s).gsub(/[^\w.\-]/, '_')
+      safe_name = "dropped#{ext}" if safe_name.empty?
+      drop_dir = File.join(Dir.tmpdir, "exd_drop_#{(Time.now.to_f * 1000).to_i}_#{rand(10_000)}")
+      FileUtils.mkdir_p(drop_dir)
+      tmp_path = File.join(drop_dir, safe_name)
+      File.binwrite(tmp_path, bytes)
+
+      @vec_threshold = 128
+      @vec_invert = false
+      load_vector_from_path(tmp_path, 1, @vec_curve_segs, reset_width: true)
+    rescue StandardError => err
+      show_dialog_message(err.message, true)
+    end
+
+    def load_vector_from_path(path, page, curve_segs, reset_width: false, threshold: @vec_threshold, invert: @vec_invert)
+      parsed = VectorGeometry.load_file(path, page, curve_segs, threshold: threshold, invert: invert)
       @vec_path = path
       @vec_parsed = parsed
       @vec_page = page.to_i
       @vec_curve_segs = curve_segs.to_i
+      @vec_threshold = threshold.to_i
+      @vec_invert = !!invert
 
       if reset_width && parsed[:width_mm] > 0
         @vec_width_inch = [to_inch(parsed[:width_mm], 'mm'), to_inch(10.0, 'mm')].max
@@ -1470,7 +1506,7 @@ module EXDPowerBar
       elsif @tab == 'bend'
         Sketchup.status_text = 'Tab Bend (TrueBend): Klik Group atau Component yang ingin dibengkokkan secara modular.'
       elsif @tab == 'vector'
-        Sketchup.status_text = 'Tab Vector 3D: Klik "Pilih File (SVG / PDF / AI)" atau klik Group Vector 3D yang sudah ada.'
+        Sketchup.status_text = 'Tab Vector 3D: Klik atau Drag & Drop file (SVG/PDF/AI/PNG/JPG) ke panel.'
       elsif @tab == 'jpp'
         Sketchup.status_text = 'Tab JPP: Klik face / permukaan lengkung (Shift+Klik untuk banyak face).'
       elsif @tab == 'bevel'
@@ -1555,11 +1591,21 @@ module EXDPowerBar
       end
 
       dialog.add_action_callback('pick_vector_file') { |_ctx| pick_vector_file }
+      dialog.add_action_callback('drop_vector_file') { |_ctx, fname, data_url| handle_dropped_vector_file(fname, data_url) }
 
       dialog.add_action_callback('reload_vector_page') do |_ctx, page_val, csegs_val|
         next unless @vec_path && File.exist?(@vec_path)
 
         load_vector_from_path(@vec_path, page_val.to_i, csegs_val.to_i.clamp(3, 24), reset_width: false)
+      end
+
+      dialog.add_action_callback('reload_raster_options') do |_ctx, thr_val, inv_val, csegs_val|
+        next unless @vec_path && File.exist?(@vec_path)
+
+        thr = thr_val.to_i.clamp(5, 250)
+        inv = !!inv_val
+        segs = csegs_val.to_i.clamp(3, 24)
+        load_vector_from_path(@vec_path, @vec_page, segs, reset_width: false, threshold: thr, invert: inv)
       end
 
       dialog.add_action_callback('preview_vector') do |_ctx, width_val, ext_val, stroke_val, mode3d, csegs, unit_val|
@@ -1582,7 +1628,7 @@ module EXDPowerBar
         new_segs = csegs.to_i.clamp(3, 24)
         if @vec_path && File.exist?(@vec_path) && new_segs != @vec_curve_segs
           @vec_curve_segs = new_segs
-          @vec_parsed = VectorGeometry.load_file(@vec_path, @vec_page, @vec_curve_segs) rescue @vec_parsed
+          @vec_parsed = VectorGeometry.load_file(@vec_path, @vec_page, @vec_curve_segs, threshold: @vec_threshold, invert: @vec_invert) rescue @vec_parsed
         end
         execute_vector_apply(!!coalesce)
       end
@@ -1693,7 +1739,7 @@ module EXDPowerBar
     end
 
     def execute_vector_apply(allow_coalesce)
-      raise 'Pilih file SVG, PDF, atau AI terlebih dahulu.' unless @vec_parsed
+      raise 'Pilih atau tarik file SVG, PDF, AI, PNG, atau JPG terlebih dahulu.' unless @vec_parsed
 
       active = @model.active_entities
       if @mode == :create
@@ -2101,6 +2147,9 @@ module EXDPowerBar
           vecStroke: to_unit(@vec_stroke_inch).round(4),
           vecMode3d: @vec_mode_3d,
           vecCurveSegs: @vec_curve_segs,
+          vecIsRaster: !!(@vec_parsed && @vec_parsed[:is_raster]),
+          vecThreshold: @vec_threshold,
+          vecInvert: @vec_invert,
           vecSvgPreview: build_svg_preview_paths(@vec_parsed),
           hint: @hint
         }

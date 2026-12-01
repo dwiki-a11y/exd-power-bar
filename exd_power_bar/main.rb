@@ -3,6 +3,7 @@ require_relative 'round_geometry'
 require_relative 'bevel_geometry'
 require_relative 'jpp_geometry'
 require_relative 'bend_geometry'
+require_relative 'raster_tracer'
 require_relative 'vector_geometry'
 require_relative 'updater'
 require_relative 'tool'
@@ -35,6 +36,7 @@ module EXDPowerBar
     load File.join(__dir__, 'bevel_geometry.rb')
     load File.join(__dir__, 'jpp_geometry.rb')
     load File.join(__dir__, 'bend_geometry.rb')
+    load File.join(__dir__, 'raster_tracer.rb')
     load File.join(__dir__, 'vector_geometry.rb')
     load File.join(__dir__, 'updater.rb')
     load File.join(__dir__, 'tool.rb')

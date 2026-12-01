@@ -4,6 +4,7 @@ require 'zlib'
 require 'json'
 require 'tmpdir'
 require 'fileutils'
+require_relative 'raster_tracer'
 
 module EXDPowerBar
   module VectorGeometry
@@ -692,7 +693,7 @@ module EXDPowerBar
       normalize_vector_paths(raw_paths, PT_TO_MM, flip_y: false)
     end
 
-    def load_file(path, page = 1, curve_segs = 12)
+    def load_file(path, page = 1, curve_segs = 12, threshold: 128, invert: false)
       raise 'File tidak ditemukan.' unless path && File.exist?(path)
 
       ext = File.extname(path).downcase
@@ -708,11 +709,13 @@ module EXDPowerBar
               res_pdf = parse_pdf_or_ai(path, p_num, curve_segs)
               res_pdf[:pages] = pages
               res_pdf
+            when '.png', '.jpg', '.jpeg', '.bmp'
+              RasterTracer.trace_image(path, threshold: threshold, invert: invert, smooth_level: curve_segs)
             else
-              raise 'Format tidak didukung. Pilih file .svg, .pdf, atau .ai.'
+              raise 'Format tidak didukung. Pilih file .svg, .pdf, .ai, .png, atau .jpg.'
             end
 
-      raise 'Tidak ada garis/vektor yang ditemukan di file ini (kemungkinan file hanya berisi gambar bitmap/raster).' if res[:paths].empty?
+      raise 'Tidak ada garis/vektor yang ditemukan di file ini.' if res[:paths].empty?
 
       res[:path] = path
       res[:ext] = ext
@@ -1071,7 +1074,9 @@ module EXDPowerBar
         'target_width' => target_width_inch.to_f,
         'extrude' => extrude_inch.to_f,
         'stroke_w' => stroke_w_inch.to_f,
-        'mode_3d' => mode
+        'mode_3d' => mode,
+        'raster_threshold' => parsed[:raster_threshold],
+        'raster_invert' => !!parsed[:raster_invert]
       })
 
       grp
