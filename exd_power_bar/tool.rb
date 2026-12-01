@@ -29,6 +29,7 @@ module EXDPowerBar
       @dim_mode = 'total'
       @dim_view = 'front'
       @dim_step = (@unit == 'm' ? 0.01 : 1.0)
+      @dim_whole_obj = true
       @dim_offset_inch = 150.0 * UNIT_TO_INCH['mm']
       @dim_show_x = true
       @dim_show_y = true
@@ -159,7 +160,7 @@ module EXDPowerBar
 
     def add_cb(dialog, name, &blk)
       passive = %w[ready install_update one_click_update].include?(name)
-      no_reload = %w[set_tab restore clear update_guides reset_guides add_guides_scene set_pick_mode set_jpp_options].include?(name)
+      no_reload = %w[set_tab restore clear update_guides reset_guides add_guides_scene set_pick_mode set_jpp_options set_dim_whole_obj dim_auto_offset clear_all_dims add_dim_scene].include?(name)
       dialog.add_action_callback(name) do |ctx, *args|
         ensure_tool_active(reload_sel: !no_reload && @mode == :pick) unless passive
         blk.call(ctx, *args)
@@ -652,7 +653,12 @@ module EXDPowerBar
     end
 
     def set_dim_bounds(ents)
-      valid = ents.uniq.select(&:valid?)
+      raw = ents.uniq.select(&:valid?)
+      if @dim_whole_obj && raw.size == 1 && raw.first.is_a?(Sketchup::Face)
+        conn = raw.first.all_connected.select { |e| e.valid? && (e.is_a?(Sketchup::Face) || e.is_a?(Sketchup::Edge)) }
+        raw = conn unless conn.empty?
+      end
+      valid = raw
       if valid.empty?
         clear_targets
         return
@@ -665,6 +671,7 @@ module EXDPowerBar
         @mode = :create
         @dim_targets = valid
         @dim_plan = plan
+        @dim_offset_inch = DimGeometry.recommended_offset_inch(plan)
         @coalesce_key = nil
         @hint = nil
       else
@@ -1306,8 +1313,6 @@ module EXDPowerBar
       elsif @tab == 'dim'
         if @mode == :create && @dim_plan
           draw_dim_preview(view, tr)
-        elsif @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
-          draw_group_box(view, @dim_edit_group, tr, Sketchup::Color.new(52, 211, 153, 240), 3)
         end
       elsif @tab == 'guides'
         CompositionGuides.draw_guides(view) unless CompositionGuides.overlay_active?
@@ -1896,6 +1901,52 @@ module EXDPowerBar
         else
           sync_dialog
           @model.active_view.invalidate
+        end
+      end
+
+      add_cb(dialog, 'set_dim_whole_obj') do |_ctx, flag|
+        @dim_whole_obj = !!flag
+        sync_dialog
+      end
+
+      add_cb(dialog, 'dim_auto_offset') do |_ctx|
+        if @dim_plan
+          @dim_offset_inch = DimGeometry.recommended_offset_inch(@dim_plan)
+          if @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
+            execute_dim_apply(true)
+          else
+            sync_dialog
+            update_status_text
+            @model.active_view.invalidate
+          end
+        end
+      end
+
+      add_cb(dialog, 'clear_all_dims') do |_ctx|
+        @op_started = false
+        @model.start_operation('Hapus Semua EXD Dimensi', true)
+        @op_started = true
+        removed = DimGeometry.erase_all_exd_dims(@model.active_entities)
+        @model.commit_operation
+        @op_started = false
+        clear_targets if @mode == :edit
+        show_dialog_message(removed > 0 ? "#{removed} dimensi EXD dihapus." : 'Tidak ada dimensi EXD di konteks aktif.', false)
+        @model.active_view.invalidate
+      rescue StandardError => err
+        @model.abort_operation if @op_started
+        @op_started = false
+        show_dialog_message(err.message, true)
+      end
+
+      add_cb(dialog, 'add_dim_scene') do |_ctx|
+        default_name = "EXD #{@dim_view.to_s.upcase} #{@model.pages.size + 1}"
+        res = UI.inputbox(['Nama Scene:'], [default_name], 'Simpan Scene Dimensi (EXD)')
+        if res && !res[0].to_s.strip.empty?
+          name = res[0].to_s.strip
+          @model.start_operation('Tambah Scene Dimensi EXD', true)
+          page = @model.pages.add(name)
+          @model.commit_operation
+          show_dialog_message("Scene \"#{page ? page.name : name}\" berhasil disimpan!", false)
         end
       end
 
@@ -2600,6 +2651,7 @@ module EXDPowerBar
           dimMode: @dim_mode,
           dimView: @dim_view,
           dimStep: @dim_step,
+          dimWholeObj: @dim_whole_obj,
           dimOffset: to_unit(@dim_offset_inch).round(3),
           dimShowX: @dim_show_x,
           dimShowY: @dim_show_y,
@@ -2615,6 +2667,7 @@ module EXDPowerBar
           dimEdgeTotal: (@dim_plan && @dim_plan[:total_length]) ? DimGeometry.format_dim_number(@dim_plan[:total_length], @unit, @dim_step) : nil,
           dimChainX: (@dim_plan && @dim_plan[:x_ticks]) ? [@dim_plan[:x_ticks].size - 1, 0].max : 0,
           dimChainY: (@dim_plan && @dim_plan[:y_ticks]) ? [@dim_plan[:y_ticks].size - 1, 0].max : 0,
+          dimChainZ: (@dim_plan && @dim_plan[:z_ticks]) ? [@dim_plan[:z_ticks].size - 1, 0].max : 0,
           hint: @hint
         }
       elsif @tab == 'guides'

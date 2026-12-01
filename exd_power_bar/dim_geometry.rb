@@ -152,12 +152,92 @@ module EXDPowerBar
 
       if !ents.empty?
         view.zoom(ents)
+        cam.height = cam.height * 1.24 if !cam.perspective? && cam.respond_to?(:height=) && cam.height > 0.0
       else
         view.zoom_extents
       end
       view.invalidate
     rescue StandardError
       nil
+    end
+
+    def recommended_offset_inch(plan)
+      return 6.0 unless plan
+
+      span = if plan[:kind] == :edges
+               plan[:total_length].to_f
+             else
+               [plan[:size_x].to_f, plan[:size_y].to_f, plan[:size_z].to_f].max
+             end
+      return 6.0 if span <= 0.0
+
+      # ~12% of object span, minimum ~50 mm (~2 inch)
+      [span * 0.12, 2.0].max
+    end
+
+    def erase_all_exd_dims(entities)
+      return 0 unless entities && entities.respond_to?(:select)
+
+      targets = entities.select do |e|
+        e.valid? &&
+          (e.is_a?(Sketchup::Dimension) || e.is_a?(Sketchup::Group)) &&
+          e.get_attribute(DICT_ENTITY, 'dim_id').is_a?(String)
+      end
+      return 0 if targets.empty?
+
+      ids = targets.map { |e| e.get_attribute(DICT_ENTITY, 'dim_id') }.compact.uniq
+      entities.erase_entities(targets)
+      dict = entities.parent.attribute_dictionary(DICT_STORE, false)
+      ids.each { |id| dict.delete_key(id) } if dict
+      targets.size
+    end
+
+    # Deteksi titik undakan (step ticks) dari face tegak lurus sumbu X/Y/Z
+    # untuk objek yang tidak dipecah menjadi sub-group (misal counter/display lepas atau 1 group utuh).
+    def collect_face_step_ticks(valid)
+      xs = []
+      ys = []
+      zs = []
+      count = 0
+      walk = nil
+      walk = lambda do |list, tr, depth|
+        list.each do |e|
+          break if count > 4000
+          next unless e.valid?
+
+          if e.is_a?(Sketchup::Face)
+            count += 1
+            next if e.area < 0.5 # skip tiny bevel slivers
+
+            n = e.normal.transform(tr)
+            next if n.length < 1.0e-5
+
+            n.normalize!
+            pt = e.vertices.first.position.transform(tr)
+            if n.parallel?(X_AXIS)
+              xs << pt.x.to_f
+            elsif n.parallel?(Y_AXIS)
+              ys << pt.y.to_f
+            elsif n.parallel?(Z_AXIS)
+              zs << pt.z.to_f
+            end
+          elsif (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && depth < 4
+            walk.call(e.definition.entities.to_a, tr * e.transformation, depth + 1)
+          end
+        end
+      end
+
+      valid.each do |ent|
+        if ent.is_a?(Sketchup::Group) || ent.is_a?(Sketchup::ComponentInstance)
+          walk.call(ent.definition.entities.to_a, ent.transformation, 1)
+        elsif ent.is_a?(Sketchup::Face)
+          walk.call([ent], Geom::Transformation.new, 0)
+        end
+      end
+
+      { x: xs, y: ys, z: zs }
+    rescue StandardError
+      { x: [], y: [], z: [] }
     end
 
     def collect_child_boxes(ents)
@@ -220,12 +300,22 @@ module EXDPowerBar
       return nil if bb.empty?
 
       child_boxes = collect_child_boxes(valid)
-      x_raw = child_boxes.flat_map { |b| [b.min.x, b.max.x] }
-      y_raw = child_boxes.flat_map { |b| [b.min.y, b.max.y] }
-      z_raw = child_boxes.flat_map { |b| [b.min.z, b.max.z] }
-      x_ticks = child_boxes.empty? ? [bb.min.x, bb.max.x] : merge_sorted_ticks(x_raw, bb.min.x, bb.max.x)
-      y_ticks = child_boxes.empty? ? [bb.min.y, bb.max.y] : merge_sorted_ticks(y_raw, bb.min.y, bb.max.y)
-      z_ticks = child_boxes.empty? ? [bb.min.z, bb.max.z] : merge_sorted_ticks(z_raw, bb.min.z, bb.max.z)
+      if child_boxes.empty?
+        st = collect_face_step_ticks(valid)
+        x_t = merge_sorted_ticks(st[:x], bb.min.x, bb.max.x)
+        y_t = merge_sorted_ticks(st[:y], bb.min.y, bb.max.y)
+        z_t = merge_sorted_ticks(st[:z], bb.min.z, bb.max.z)
+        x_ticks = x_t.size <= 8 ? x_t : [bb.min.x, bb.max.x]
+        y_ticks = y_t.size <= 8 ? y_t : [bb.min.y, bb.max.y]
+        z_ticks = z_t.size <= 8 ? z_t : [bb.min.z, bb.max.z]
+      else
+        x_raw = child_boxes.flat_map { |b| [b.min.x, b.max.x] }
+        y_raw = child_boxes.flat_map { |b| [b.min.y, b.max.y] }
+        z_raw = child_boxes.flat_map { |b| [b.min.z, b.max.z] }
+        x_ticks = merge_sorted_ticks(x_raw, bb.min.x, bb.max.x)
+        y_ticks = merge_sorted_ticks(y_raw, bb.min.y, bb.max.y)
+        z_ticks = merge_sorted_ticks(z_raw, bb.min.z, bb.max.z)
+      end
 
       label = if valid.size == 1
                 ent = valid.first
@@ -242,6 +332,8 @@ module EXDPowerBar
                 else
                   'Objek'
                 end
+              elsif valid.all? { |e| e.is_a?(Sketchup::Face) || e.is_a?(Sketchup::Edge) }
+                "Objek Utuh (#{valid.count { |e| e.is_a?(Sketchup::Face) }} face)"
               else
                 "#{valid.size} objek dipilih"
               end
@@ -403,9 +495,12 @@ module EXDPowerBar
 
         a_list.sort_by! { |v| v[:pt].distance(sp[:p0]) }
         pair = nil
+        max_snap_dist = [sp[:offset].length * 0.35, 1.0].max
         a_list.each do |a|
+          break if a[:pt].distance(sp[:p0]) > max_snap_dist
+
           b = b_hash[perp_key(a[:pt], d)]
-          if b
+          if b && b[:pt].distance(sp[:p1]) <= max_snap_dist
             pair = [a, b]
             break
           end
@@ -838,14 +933,15 @@ module EXDPowerBar
     end
 
     # Tempelkan ujung dimensi ke vertex asli (associative) via InstancePath (SU 2019+).
-    # Jika gagal, dimensi tetap berada tepat di posisi vertex tersebut.
-    def attach_dim_end(dim, which, vinfo, prefix, ctx_tr)
+    # Memastikan titik tidak bergeser (aman saat di dalam Group/Component edit context).
+    def attach_dim_end(dim, which, vinfo, prefix, _ctx_tr)
       return unless vinfo && defined?(Sketchup::InstancePath)
 
       setter = which == :start ? :start_attached_to= : :end_attached_to=
+      getter = which == :start ? :start : :end
       return unless dim.respond_to?(setter)
 
-      pt = vinfo[:pt].transform(ctx_tr)
+      expected_pt = vinfo[:pt]
       [vinfo[:path], vinfo[:edge_path]].each do |leaf_path|
         next unless leaf_path
 
@@ -853,7 +949,13 @@ module EXDPowerBar
           ipath = Sketchup::InstancePath.new(prefix + leaf_path)
           next if ipath.respond_to?(:valid?) && !ipath.valid?
 
-          dim.public_send(setter, [ipath, pt])
+          dim.public_send(setter, [ipath, expected_pt])
+          # Guard: if SketchUp shifted the endpoint due to context transform, revert to exact point
+          if dim.respond_to?(getter) && dim.public_send(getter).distance(expected_pt) > 0.05
+            dim.public_send(setter, nil) rescue nil
+            dim.public_send("#{getter}=", expected_pt) if dim.respond_to?("#{getter}=")
+            next
+          end
           return
         rescue StandardError
           next

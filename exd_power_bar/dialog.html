@@ -198,6 +198,59 @@
   .btn-danger:hover:not(:disabled) { background: rgba(248,113,113,.2); }
   .hidden { display: none !important; }
   .col-stack { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Dual UI Mode: Simple vs Lengkap */
+  .ui-mode-switch {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .ui-mode-switch button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .ui-mode-switch button.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .simple-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 11.5px;
+  }
+  .simple-bar-text {
+    color: var(--cyan);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .simple-bar-sub {
+    color: var(--muted);
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  body.ui-simple .adv-only,
+  body.ui-simple .preview-box { display: none !important; }
+  body:not(.ui-simple) .simple-bar,
+  body:not(.ui-simple) .simple-only { display: none !important; }
 </style>
 </head>
 <body>
@@ -208,6 +261,10 @@
       <h1>EXD Power Bar</h1>
     </div>
     <div class="header-right">
+      <div class="ui-mode-switch" id="uiModeSwitch" role="group" aria-label="Mode Tampilan Panel">
+        <button type="button" data-uimode="simple">Simple</button>
+        <button type="button" data-uimode="full" class="active">Lengkap</button>
+      </div>
       <button id="btnQuickUpdate" type="button" class="update-btn-hdr" title="1-Klik cek &amp; pasang update terbaru dari GitHub">↻ Update</button>
       <span id="modeBadge" class="badge">Klik Edge</span>
     </div>
@@ -239,10 +296,15 @@
     <svg id="plot" viewBox="0 0 320 92" aria-label="Pratinjau profil"></svg>
   </section>
 
+  <div id="simpleBar" class="simple-bar">
+    <span id="simpleBarText" class="simple-bar-text">● Belum ada target dipilih</span>
+    <span id="simpleBarSub" class="simple-bar-sub">Mode Simple</span>
+  </div>
+
   <!-- ROUND & BEVEL PANELS -->
   <div id="edgePanels" class="col-stack">
     <div class="card">
-      <div id="bevelPickWrap" class="col-stack hidden">
+      <div id="bevelPickWrap" class="col-stack hidden adv-only">
         <div class="row-head">
           <span>Mode Pilih Klik</span>
           <span class="sub">Double-klik = Loop</span>
@@ -279,7 +341,7 @@
         </select>
       </div>
       <input id="radiusRange" type="range" min="0.5" max="100" step="0.5" value="10">
-      <div class="chips" id="radiusPresets">
+      <div class="chips adv-only" id="radiusPresets">
         <button type="button" class="chip" data-pct="0.1">10%</button>
         <button type="button" class="chip" data-pct="0.25">25%</button>
         <button type="button" class="chip" data-pct="0.5">50%</button>
@@ -290,7 +352,7 @@
         <span>Segmen (Kehalusan)</span>
         <span class="sub" id="segLabel">12 seg</span>
       </div>
-      <div class="input-row">
+      <div class="input-row adv-only">
         <input id="segNum" type="number" min="2" max="64" step="1" value="12">
         <input id="segRange" type="range" min="2" max="48" step="1" value="12" style="flex:2">
       </div>
@@ -353,22 +415,22 @@
         <button type="button" class="chip" data-val="100">+100</button>
       </div>
 
-      <div class="row-head" style="margin-top:2px"><span>Finishing &amp; Dinding Tepi</span></div>
-      <div class="segmented two" id="jppFinTabs">
+      <div class="row-head adv-only" style="margin-top:2px"><span>Finishing &amp; Dinding Tepi</span></div>
+      <div class="segmented two adv-only" id="jppFinTabs">
         <button type="button" data-fin="thicken" class="active">Thickening (Solid)</button>
         <button type="button" data-fin="offset">Push-Pull (Geser)</button>
       </div>
-      <div class="segmented" id="jppBordTabs">
+      <div class="segmented adv-only" id="jppBordTabs">
         <button type="button" data-bord="contour" class="active">Keliling</button>
         <button type="button" data-bord="grid">Per Face</button>
         <button type="button" data-bord="none">Tanpa Dinding</button>
       </div>
 
-      <label class="toggle-row">
+      <label class="toggle-row adv-only">
         <input id="jppSurfaceMode" type="checkbox" checked>
         <span>Pilih 1 permukaan lengkung otomatis</span>
       </label>
-      <label class="toggle-row">
+      <label class="toggle-row adv-only">
         <input id="jppMakeGroup" type="checkbox">
         <span>Buat hasil sebagai Group baru</span>
       </label>
@@ -400,11 +462,11 @@
         </label>
       </div>
 
-      <div class="row-head">
+      <div class="row-head adv-only">
         <span>Mode Hasil 3D</span>
         <span class="sub" id="vecOrigInfo">—</span>
       </div>
-      <div class="segmented four" id="vecModeTabs">
+      <div class="segmented four adv-only" id="vecModeTabs">
         <button type="button" data-vmode="extrude" class="active">Solid 3D</button>
         <button type="button" data-vmode="stroke_3d">Line Art 3D</button>
         <button type="button" data-vmode="faces_2d">Bidang 2D</button>
@@ -449,11 +511,11 @@
         </div>
       </div>
 
-      <div class="row-head" style="margin-top:2px">
+      <div class="row-head adv-only" style="margin-top:2px">
         <span>Kehalusan Kurva Bezier</span>
         <span class="sub" id="vecSegLabel">10 seg</span>
       </div>
-      <div class="input-row">
+      <div class="input-row adv-only">
         <input id="vecCurveSegNum" type="number" min="3" max="24" step="1" value="10">
         <input id="vecCurveSegRange" type="range" min="3" max="24" step="1" value="10" style="flex:2">
       </div>
@@ -495,11 +557,11 @@
         <button type="button" data-ang="360" class="chip">360°</button>
       </div>
 
-      <div class="row-head" style="margin-top:4px">
+      <div class="row-head adv-only" style="margin-top:4px">
         <span>Segmen Lengkungan</span>
         <span class="sub" id="bendSegLabel">16 seg</span>
       </div>
-      <div class="input-row">
+      <div class="input-row adv-only">
         <input id="bendSegNum" type="number" min="2" max="48" step="1" value="16">
         <input id="bendSegRange" type="range" min="2" max="48" step="1" value="16" style="flex:2">
       </div>
@@ -555,7 +617,7 @@
         <button type="button" data-dmode="edges">Per Edge</button>
       </div>
 
-      <div id="dimAxesWrap" class="col-stack">
+      <div id="dimAxesWrap" class="col-stack adv-only">
         <div class="row-head">
           <span>Sumbu yang Ditampilkan</span>
           <span class="sub">Shift+Klik = Gabung</span>
@@ -574,7 +636,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card adv-only">
       <div class="row-head">
         <span>Jarak Offset Dimensi</span>
         <span class="sub">Jarak dari tepi objek</span>
@@ -590,6 +652,7 @@
       </div>
       <input id="dimOffRange" type="range" min="10" max="1000" step="10" value="150">
       <div class="chips" id="dimPresets">
+        <button type="button" class="chip" id="btnDimAutoOff" style="border-color:var(--cyan);color:var(--text)">Auto</button>
         <button type="button" class="chip" data-mm="50">50mm</button>
         <button type="button" class="chip" data-mm="100">100mm</button>
         <button type="button" class="chip" data-mm="200">200mm</button>
@@ -598,6 +661,10 @@
       </div>
 
       <label class="toggle-row">
+        <input id="dimWholeChk" type="checkbox" checked>
+        <span>Pilih 1 objek utuh saat klik bidang lepas (face)</span>
+      </label>
+      <label class="toggle-row">
         <input id="dimSuffixChk" type="checkbox">
         <span>Tambah akhiran W / D / H (mis. 5000 mm W)</span>
       </label>
@@ -605,6 +672,11 @@
         <input id="dimFlipChk" type="checkbox">
         <span>Balik sisi penempatan dimensi</span>
       </label>
+
+      <div style="display:flex;gap:6px;margin-top:2px">
+        <button type="button" class="btn btn-secondary" id="btnDimScene" style="flex:1;padding:6px 8px;font-size:11.5px">+ Simpan Scene</button>
+        <button type="button" class="btn btn-danger" id="btnDimClearAll" style="flex:1;padding:6px 8px;font-size:11.5px">Hapus Semua Dimensi</button>
+      </div>
     </div>
   </div>
 
@@ -639,16 +711,16 @@
         </select>
       </div>
 
-      <label class="toggle-row">
+      <label class="toggle-row adv-only">
         <input id="gApplyCam" type="checkbox">
         <span>Terapkan rasio ke Kamera SketchUp</span>
       </label>
 
-      <div class="row-head">
+      <div class="row-head adv-only">
         <span>Opasitas Safe Frame</span>
         <span class="sub" id="gSafeOpVal">55%</span>
       </div>
-      <input id="gSafeOp" type="range" min="0" max="90" step="5" value="55">
+      <input class="adv-only" id="gSafeOp" type="range" min="0" max="90" step="5" value="55">
     </div>
 
     <div class="card">
@@ -660,14 +732,14 @@
         <label class="toggle-row"><input id="gThirds" type="checkbox" checked><span>Rule of Thirds</span></label>
         <label class="toggle-row"><input id="gPhi" type="checkbox"><span>Phi Grid (1.618)</span></label>
         <label class="toggle-row"><input id="gCenter" type="checkbox"><span>Center Cross</span></label>
-        <label class="toggle-row"><input id="gTriA" type="checkbox"><span>Golden Tri (\)</span></label>
-        <label class="toggle-row"><input id="gDiagonals" type="checkbox"><span>Diagonals</span></label>
-        <label class="toggle-row"><input id="gTriB" type="checkbox"><span>Golden Tri (/)</span></label>
-        <label class="toggle-row"><input id="gDynamic" type="checkbox"><span>Dynamic Sym</span></label>
+        <label class="toggle-row adv-only"><input id="gTriA" type="checkbox"><span>Golden Tri (\)</span></label>
+        <label class="toggle-row adv-only"><input id="gDiagonals" type="checkbox"><span>Diagonals</span></label>
+        <label class="toggle-row adv-only"><input id="gTriB" type="checkbox"><span>Golden Tri (/)</span></label>
+        <label class="toggle-row adv-only"><input id="gDynamic" type="checkbox"><span>Dynamic Sym</span></label>
         <label class="toggle-row"><input id="gSpiral" type="checkbox"><span>Golden Spiral</span></label>
       </div>
 
-      <div id="gSpiralOrientWrap" class="col-stack hidden" style="margin-top:2px">
+      <div id="gSpiralOrientWrap" class="col-stack hidden adv-only" style="margin-top:2px">
         <div class="row-head"><span>Arah Golden Spiral</span></div>
         <div class="segmented four" id="gSpiralTabs">
           <button type="button" data-ori="0" class="active">Kiri Atas</button>
@@ -679,7 +751,7 @@
 
       <div class="row-head" style="margin-top:3px">
         <span>Warna &amp; Tebal Garis</span>
-        <div class="chips" id="gWidthChips">
+        <div class="chips adv-only" id="gWidthChips">
           <button type="button" class="chip" data-lw="1">1px</button>
           <button type="button" class="chip" data-lw="2">2px</button>
           <button type="button" class="chip" data-lw="3">3px</button>
@@ -695,7 +767,7 @@
     </div>
   </div>
 
-  <label class="toggle-row" style="padding-inline:2px">
+  <label class="toggle-row adv-only" style="padding-inline:2px">
     <input id="autoUpdate" type="checkbox" checked>
     <span>Auto-update model saat nilai diubah (Mode Edit)</span>
   </label>
@@ -704,6 +776,7 @@
 
   <div class="actions">
     <button id="btnClear" type="button" class="btn btn-secondary">Pilih Ulang</button>
+    <button id="btnDimClearSimple" type="button" class="btn btn-danger hidden simple-only">Hapus Semua</button>
     <button id="btnRestore" type="button" class="btn btn-danger hidden">Reset</button>
     <button id="btnApply" type="button" class="btn btn-primary" disabled>Terapkan</button>
   </div>
@@ -751,6 +824,7 @@
     dimMode: 'total',
     dimView: 'front',
     dimStep: 1,
+    dimWholeObj: true,
     dimOffset: 150,
     dimShowX: true,
     dimShowY: true,
@@ -899,6 +973,7 @@
       $('dimShowX').checked = !!state.dimShowX;
       $('dimShowY').checked = !!state.dimShowY;
       $('dimShowZ').checked = !!state.dimShowZ;
+      $('dimWholeChk').checked = state.dimWholeObj !== false;
       $('dimSuffixChk').checked = !!state.dimShowSuffix;
       $('dimFlipChk').checked = !!state.dimFlipSide;
 
@@ -1171,6 +1246,42 @@
     }
 
     drawPreviewSvg();
+    updateSimpleBar();
+  }
+
+  function updateSimpleBar() {
+    const el = $('simpleBarText');
+    const sub = $('simpleBarSub');
+    if (!el || !sub) return;
+    $('btnDimClearSimple').classList.toggle('hidden', state.tab !== 'dim' || state.mode === 'edit');
+    if (state.tab === 'dim') {
+      if (state.dimKind === 'edges' && state.dimEdgeTotal) {
+        el.textContent = `● Total Edge: ${state.dimEdgeTotal} ${state.unit}`;
+      } else if (state.dimW != null) {
+        el.textContent = `● W ${state.dimW} · D ${state.dimD} · H ${state.dimH} ${state.unit}`;
+      } else {
+        el.textContent = '● Klik objek / face untuk ukur otomatis';
+      }
+      sub.textContent = (state.dimView || 'front').toUpperCase();
+    } else if (state.tab === 'guides') {
+      const g = state.guides || {};
+      el.textContent = `● Guides: ${g.aspect === 'viewport' ? 'Match Viewport' : g.aspect}`;
+      sub.textContent = g.enabled ? 'Aktif' : 'Nonaktif';
+    } else if (state.tab === 'bend') {
+      el.textContent = state.bendTargetName ? `● ${state.bendTargetName} · ${state.bendAngle}°` : '● Klik Group / Component';
+      sub.textContent = (state.bendPlane || 'xy').toUpperCase();
+    } else if (state.tab === 'vector') {
+      el.textContent = state.vecFileName ? `● ${state.vecFileName} (${state.vecPathCount} path)` : '● Pilih file vektor / gambar';
+      sub.textContent = `W ${fmt(state.vecWidth, state.unit)} ${state.unit}`;
+    } else if (state.tab === 'jpp') {
+      el.textContent = state.count ? `● ${state.count} face · ${fmt(state.jppDist, state.unit)} ${state.unit}` : '● Klik face untuk Push Pull';
+      sub.textContent = (state.jppMode || 'joint').toUpperCase();
+    } else {
+      el.textContent = state.count
+        ? `● R = ${fmt(state.radius, state.unit)} ${state.unit} · ${state.segments} seg`
+        : '● Klik edge / sudut di SketchUp';
+      sub.textContent = state.tab === 'bevel' ? 'Bevel' : 'Round';
+    }
   }
 
   function setStatus(msg, isError) {
@@ -1193,7 +1304,9 @@
       }
     }
     drawPreviewSvg();
+    updateSimpleBar();
   }
+
 
   function sendJppOptions() {
     if (window.sketchup) {
@@ -1976,7 +2089,7 @@
   };
   $('dimOffRange').onchange = () => maybeAutoUpdate();
 
-  document.querySelectorAll('#dimPresets .chip').forEach(b => {
+  document.querySelectorAll('#dimPresets .chip[data-mm]').forEach(b => {
     b.onclick = () => {
       state.dimOffset = Number((Number(b.dataset.mm) / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
       syncState(state);
@@ -1984,6 +2097,19 @@
       maybeAutoUpdate();
     };
   });
+  $('btnDimAutoOff').onclick = () => {
+    if (window.sketchup) window.sketchup.dim_auto_offset();
+  };
+  $('dimWholeChk').onchange = () => {
+    state.dimWholeObj = $('dimWholeChk').checked;
+    if (window.sketchup) window.sketchup.set_dim_whole_obj(state.dimWholeObj);
+  };
+  $('btnDimScene').onclick = () => {
+    if (window.sketchup) window.sketchup.add_dim_scene();
+  };
+  $('btnDimClearAll').onclick = () => {
+    if (window.sketchup) window.sketchup.clear_all_dims();
+  };
 
   // Auto-Updater UI (GitHub 1-Klik Update)
   $('btnQuickUpdate').onclick = () => {
@@ -2068,7 +2194,9 @@
     state.guides = Object.assign({}, state.guides || {}, patch);
     if (window.sketchup) window.sketchup.update_guides(JSON.stringify(state.guides));
     drawPreviewSvg();
+    updateSimpleBar();
   }
+
 
   $('gEnabled').onchange = () => pushGuidesUpdate({ enabled: $('gEnabled').checked });
   $('gAspectSel').onchange = () => pushGuidesUpdate({ aspect: $('gAspectSel').value, enabled: true });
@@ -2105,6 +2233,27 @@
     if (state.tab === 'guides') window.sketchup.reset_guides();
     else window.sketchup.clear();
   };
+
+  $('btnDimClearSimple').onclick = () => {
+    if (window.sketchup) window.sketchup.clear_all_dims();
+  };
+
+  // Dual UI Mode (Simple vs Lengkap)
+  function setUiMode(mode) {
+    const isSimple = mode === 'simple';
+    document.body.classList.toggle('ui-simple', isSimple);
+    document.querySelectorAll('#uiModeSwitch button').forEach(b => {
+      b.classList.toggle('active', b.dataset.uimode === (isSimple ? 'simple' : 'full'));
+    });
+    try { localStorage.setItem('exd_ui_mode', isSimple ? 'simple' : 'full'); } catch (e) {}
+    updateSimpleBar();
+  }
+  document.querySelectorAll('#uiModeSwitch button').forEach(b => {
+    b.onclick = () => setUiMode(b.dataset.uimode);
+  });
+  let savedUiMode = 'simple';
+  try { savedUiMode = localStorage.getItem('exd_ui_mode') || 'simple'; } catch (e) {}
+  setUiMode(savedUiMode);
 
   drawPreviewSvg();
   if (window.sketchup) window.sketchup.ready();
