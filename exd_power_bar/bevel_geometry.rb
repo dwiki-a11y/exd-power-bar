@@ -729,7 +729,11 @@ module EXDPowerBar
 
       # Step 2: Handle open cap faces (deg == 1)
       cap_arcs = []
-      cap_stubs = []
+      cap_stubs_to_erase = []
+      pending_caps = []
+      keep_cap_stubs = []
+      cap_wedge_faces = []
+
       plan[:vert_edges].each do |v, inc|
         next unless inc.size == 1
 
@@ -738,29 +742,76 @@ module EXDPowerBar
         entry = end_pts[[ed.object_id, v.object_id]]
         pts = entry[:pts]
         cap = entry[:cap]
+        v_pos = v.position
+        other_pos = ed.other_vertex(v).position
 
         arc_edges = (0...seg_count).map { |k| entities.add_line(pts[k], pts[k + 1]) }
         raise 'Gagal membuat ujung bevel.' if arc_edges.any?(&:nil?)
 
         cap_arcs.concat(arc_edges)
-        s_a = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.first) < 1.0e-3 }
-        s_b = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.last) < 1.0e-3 }
-        cap_stubs.push(s_a, s_b)
-        if !info[:convex] && cap && cap.valid? && s_a && s_b
-          wf = entities.add_face([s_a, s_b] + arc_edges)
-          if wf
-            wf.reverse! if wf.normal.dot(cap.normal) < 0
-            wf.material = cap.material
-            wf.back_material = cap.back_material
-            wf.layer = cap.layer
-          end
+        existed_a = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.first) < 1.0e-3 }
+        existed_b = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.last) < 1.0e-3 }
+        s_a = existed_a || entities.add_line(v_pos, pts.first)
+        s_b = existed_b || entities.add_line(v_pos, pts.last)
+
+        if info[:convex] && existed_a && existed_b
+          # Flush convex corner on an existing cap face: trim corner stubs as before
+          cap_stubs_to_erase.push(s_a, s_b)
+        else
+          # Concave corner OR interior T-step end: keep s_a/s_b intact during Step 3
+          # so fA/fB split cleanly without losing faces, then build & merge end-cap face in Step 3c
+          pending_caps << {
+            v_pos: v_pos,
+            other_pos: other_pos,
+            s_a: s_a,
+            s_b: s_b,
+            existed_a: !existed_a.nil?,
+            existed_b: !existed_b.nil?,
+            arc_edges: arc_edges,
+            cap_normal: (cap && cap.valid?) ? cap.normal.clone : nil,
+            cap_mat: (cap && cap.valid?) ? cap.material : nil,
+            cap_bmat: (cap && cap.valid?) ? cap.back_material : nil,
+            cap_layer: (cap && cap.valid?) ? cap.layer : nil
+          }
         end
       end
 
-      # Step 3: Erase original selected edges, temp split bridges, & resulting dangling stubs
+      # Step 3: Erase original selected edges, flush convex stubs, & temp split bridges
       orig_edge_objs = edge_info.values.map { |i| i[:edge] }.select(&:valid?)
-      to_erase_init = (orig_edge_objs + cap_stubs + temp_bridges).compact.uniq.select(&:valid?)
+      to_erase_init = (orig_edge_objs + cap_stubs_to_erase + temp_bridges).compact.uniq.select(&:valid?)
       entities.erase_entities(to_erase_init) unless to_erase_init.empty?
+
+      # Step 3c: Build concave / T-step end-cap faces and merge coplanar interior seams
+      pending_caps.each do |pc|
+        s_a = pc[:s_a]
+        s_b = pc[:s_b]
+        arcs = pc[:arc_edges].select(&:valid?)
+        next unless s_a && s_a.valid? && s_b && s_b.valid? && arcs.size == seg_count
+
+        wf = entities.add_face([s_a, s_b] + arcs)
+        if wf && wf.valid?
+          ref_n = pc[:cap_normal] || (pc[:v_pos] - pc[:other_pos])
+          wf.reverse! if ref_n && ref_n.length > 1.0e-6 && wf.normal.dot(ref_n) < 0
+          wf.material = pc[:cap_mat] if pc[:cap_mat]
+          wf.back_material = pc[:cap_bmat] if pc[:cap_bmat]
+          wf.layer = pc[:cap_layer] if pc[:cap_layer]
+        end
+
+        merged_any = false
+        [[s_a, pc[:existed_a]], [s_b, pc[:existed_b]]].each do |st, existed|
+          next unless st && st.valid?
+
+          if st.faces.size == 2 && st.faces[0].normal.samedirection?(st.faces[1].normal)
+            entities.erase_entities(st)
+            merged_any = true
+          elsif !existed
+            keep_cap_stubs << st
+          end
+        end
+
+        # Only tag standalone cap wedge faces (never tag if merged into an original wall face!)
+        cap_wedge_faces << wf if !merged_any && wf && wf.valid?
+      end
 
       dangling = orig_verts.select(&:valid?).flat_map(&:edges).uniq.select { |ed| ed.valid? && ed.faces.empty? }
       entities.erase_entities(dangling) unless dangling.empty?
@@ -974,6 +1025,8 @@ module EXDPowerBar
       mid_edges.uniq.each { |ed| tag_entity(ed, bevel_id, 'mid') }
       rib_edges.uniq.each { |ed| tag_entity(ed, bevel_id, 'rib') }
       cap_arcs.uniq.each { |ed| tag_entity(ed, bevel_id, 'cap_arc') }
+      keep_cap_stubs.uniq.each { |ed| tag_entity(ed, bevel_id, 'cap_stub') }
+      cap_wedge_faces.uniq.each { |wf| tag_entity(wf, bevel_id, 'cap_wedge') }
       patch_edges.uniq.each do |ed|
         next unless ed && ed.valid?
         next if ed.get_attribute(DICT_ENTITY, 'bevel_id') == bevel_id
@@ -1058,70 +1111,52 @@ module EXDPowerBar
       bridge_a = []
       bridge_b = []
 
-      if convex
-        rail_a.each do |ra|
-          next unless ra.valid?
-          match = find_matching_orig.call(ra)
-          next unless match
+      # Rebuild original sharp strips on fA and fB for both convex & concave bevels
+      rail_a.each do |ra|
+        next unless ra.valid?
+        match = find_matching_orig.call(ra)
+        next unless match
 
-          b0 = entities.add_line(ra.start.position, match[0])
-          b1 = entities.add_line(ra.end.position, match[1])
-          oe = entities.add_line(match[0], match[1])
-          bridge_a.push(b0, b1)
-          props = fa_map[ra]
-          if props && b0 && b1 && oe
-            nf = entities.add_face([ra, b1, oe, b0])
-            if nf
-              nf.reverse! if nf.normal.dot(props[:normal]) < 0
-              nf.material = props[:mat]
-              nf.back_material = props[:bmat]
-              nf.layer = props[:layer]
-            end
+        b0 = entities.add_line(ra.start.position, match[0])
+        b1 = entities.add_line(ra.end.position, match[1])
+        oe = entities.add_line(match[0], match[1])
+        bridge_a.push(b0, b1)
+        props = fa_map[ra]
+        if props && b0 && b1 && oe
+          nf = entities.add_face([ra, b1, oe, b0])
+          if nf
+            nf.reverse! if nf.normal.dot(props[:normal]) < 0
+            nf.material = props[:mat]
+            nf.back_material = props[:bmat]
+            nf.layer = props[:layer]
           end
-        end
-
-        rail_b.each do |rb|
-          next unless rb.valid?
-          match = find_matching_orig.call(rb)
-          next unless match
-
-          b0 = entities.add_line(rb.start.position, match[0])
-          b1 = entities.add_line(rb.end.position, match[1])
-          oe = entities.add_line(match[0], match[1])
-          bridge_b.push(b0, b1)
-          props = fb_map[rb]
-          if props && b0 && b1 && oe
-            nf = entities.add_face([rb, b1, oe, b0])
-            if nf
-              nf.reverse! if nf.normal.dot(props[:normal]) < 0
-              nf.material = props[:mat]
-              nf.back_material = props[:bmat]
-              nf.layer = props[:layer]
-            end
-          end
-        end
-      else
-        # Concave: create bridge lines on fA/fB (splitting/extending back into corner)
-        rail_a.each do |ra|
-          next unless ra.valid?
-          match = find_matching_orig.call(ra)
-          next unless match
-
-          bridge_a << entities.add_line(ra.start.position, match[0])
-          bridge_a << entities.add_line(ra.end.position, match[1])
-        end
-        rail_b.each do |rb|
-          next unless rb.valid?
-          match = find_matching_orig.call(rb)
-          next unless match
-
-          bridge_b << entities.add_line(rb.start.position, match[0])
-          bridge_b << entities.add_line(rb.end.position, match[1])
         end
       end
 
-      # Erase all bevel geometry
-      to_erase = (all_bevel_faces + edges).uniq.select(&:valid?)
+      rail_b.each do |rb|
+        next unless rb.valid?
+        match = find_matching_orig.call(rb)
+        next unless match
+
+        b0 = entities.add_line(rb.start.position, match[0])
+        b1 = entities.add_line(rb.end.position, match[1])
+        oe = entities.add_line(match[0], match[1])
+        bridge_b.push(b0, b1)
+        props = fb_map[rb]
+        if props && b0 && b1 && oe
+          nf = entities.add_face([rb, b1, oe, b0])
+          if nf
+            nf.reverse! if nf.normal.dot(props[:normal]) < 0
+            nf.material = props[:mat]
+            nf.back_material = props[:bmat]
+            nf.layer = props[:layer]
+          end
+        end
+      end
+
+      # Erase all bevel geometry (keep bridge_a/bridge_b intact until coplanar cleanup below)
+      keep_bridges = (bridge_a + bridge_b).compact.uniq
+      to_erase = ((all_bevel_faces + edges) - keep_bridges).uniq.select(&:valid?)
       entities.erase_entities(to_erase) unless to_erase.empty?
 
       # Clean up coplanar interior bridge edges on merged faces (e.g. front_face)

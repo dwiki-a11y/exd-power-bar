@@ -119,7 +119,8 @@ module EXDPowerBar
       @hint = nil
       @coalesce_key = nil
       clear_targets if prev_model && prev_model != @model && dialog_open?
-      load_from_selection
+      load_from_selection unless @skip_next_sel_load
+      @skip_next_sel_load = false
       open_dialog
       update_status_text
       @model.active_view.invalidate
@@ -145,20 +146,22 @@ module EXDPowerBar
     end
 
     # Dipanggil sebelum setiap aksi dari panel: aktifkan kembali EXD Tool
-    # (dan baca ulang selection yang dibuat dengan Select Tool).
-    def ensure_tool_active
+    # (dan baca ulang selection hanya jika memang dibutuhkan).
+    def ensure_tool_active(reload_sel: true)
       return if @tool_active
 
       model = Sketchup.active_model
       return unless model
 
+      @skip_next_sel_load = !reload_sel
       model.select_tool(self)
     end
 
     def add_cb(dialog, name, &blk)
       passive = %w[ready install_update one_click_update].include?(name)
+      no_reload = %w[set_tab restore clear update_guides reset_guides add_guides_scene set_pick_mode set_jpp_options].include?(name)
       dialog.add_action_callback(name) do |ctx, *args|
-        ensure_tool_active unless passive
+        ensure_tool_active(reload_sel: !no_reload && @mode == :pick) unless passive
         blk.call(ctx, *args)
       end
     end
@@ -253,13 +256,10 @@ module EXDPowerBar
           return
         end
       elsif @tab == 'bevel'
-        b_ids = sel.map do |ent|
-          next nil unless ent.valid? && active.include?(ent)
-
-          hit = BevelGeometry.find_bevel_at(ent)
-          hit ? hit[:bevel_id] : nil
-        end.compact.uniq
-        unless b_ids.empty?
+        active_sel = sel.select { |ent| ent.valid? && active.include?(ent) }
+        b_hits = active_sel.map { |ent| BevelGeometry.find_bevel_at(ent) }
+        if !active_sel.empty? && b_hits.all?
+          b_ids = b_hits.map { |h| h[:bevel_id] }.uniq
           enter_bevel_edit(b_ids)
           return
         end
@@ -484,9 +484,17 @@ module EXDPowerBar
     end
 
     def set_bevel_edges(edges, auto_radius: false)
-      edges = edges.uniq.select { |ed| ed.valid? && !BevelGeometry.flat_edge?(ed) }
+      raw_valid = edges.uniq.select(&:valid?)
+      edges = raw_valid.select { |ed| !BevelGeometry.flat_edge?(ed) }
       if edges.empty?
         clear_targets
+        if !raw_valid.empty? && raw_valid.all? { |ed| ed.faces.size < 2 }
+          @hint = 'Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.'
+        elsif !raw_valid.empty?
+          @hint = 'Edge ini datar atau tidak membentuk sudut antar 2 bidang.'
+        end
+        sync_dialog
+        update_status_text
         return
       end
 
@@ -896,6 +904,7 @@ module EXDPowerBar
           ex_bevel = BevelGeometry.find_bevel_at(edge)
           return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
 
+          return { type: :single_face_edge } if edge.faces.size < 2
           return { type: :invalid } if BevelGeometry.flat_edge?(edge)
 
           edges = if force_loop || @pick_mode == 'loop'
@@ -920,8 +929,10 @@ module EXDPowerBar
           ex_bevel = BevelGeometry.find_bevel_at(face)
           return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
 
-          edges = face.outer_loop.edges.select { |ed| ed.valid? && !BevelGeometry.flat_edge?(ed) }
-          return { type: :bevel_edges, edges: edges } unless edges.empty?
+          if force_loop || @pick_mode == 'loop'
+            edges = face.outer_loop.edges.select { |ed| ed.valid? && !BevelGeometry.flat_edge?(ed) }
+            return { type: :bevel_edges, edges: edges } unless edges.empty?
+          end
         end
       end
 
@@ -941,6 +952,8 @@ module EXDPowerBar
           new_hint = 'Buka grup/komponen (double-click) untuk mengedit geometri di dalamnya.'
         when :invalid_bend
           new_hint = 'Bend hanya bekerja pada objek Group atau Component. Klik kanan -> Make Group terlebih dahulu.'
+        when :single_face_edge
+          new_hint = 'Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.'
         when :invalid
           new_hint = 'Edge ini datar atau tidak membentuk sudut antar 2 bidang.'
         end
@@ -963,6 +976,9 @@ module EXDPowerBar
         return
       elsif picked[:type] == :invalid_bend
         show_dialog_message('Bend hanya bekerja pada Group atau Component (Make Group terlebih dahulu).', true)
+        return
+      elsif picked[:type] == :single_face_edge
+        show_dialog_message('Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.', true)
         return
       elsif picked[:type] == :invalid
         show_dialog_message('Pilih edge sudut antara 2 bidang.', true)

@@ -377,34 +377,66 @@ module EXDPowerBar
       top_arc = (0...(top_pts.size - 1)).map { |k| entities.add_line(top_pts[k], top_pts[k + 1]) }
       raise 'Gagal membuat garis lengkung ujung.' if bot_arc.any?(&:nil?) || top_arc.any?(&:nil?)
 
-      stub_1_0 = v0.edges.find { |ed| ed != edge && ed.other_vertex(v0).position.distance(bot_pts.first) < 1.0e-3 }
-      stub_2_0 = v0.edges.find { |ed| ed != edge && ed.other_vertex(v0).position.distance(bot_pts.last) < 1.0e-3 }
-      stub_1_1 = v1.edges.find { |ed| ed != edge && ed.other_vertex(v1).position.distance(top_pts.first) < 1.0e-3 }
-      stub_2_1 = v1.edges.find { |ed| ed != edge && ed.other_vertex(v1).position.distance(top_pts.last) < 1.0e-3 }
+      v0_pos = v0.position
+      v1_pos = v1.position
+      ex_1_0 = v0.edges.find { |ed| ed != edge && ed.other_vertex(v0).position.distance(bot_pts.first) < 1.0e-3 }
+      ex_2_0 = v0.edges.find { |ed| ed != edge && ed.other_vertex(v0).position.distance(bot_pts.last) < 1.0e-3 }
+      ex_1_1 = v1.edges.find { |ed| ed != edge && ed.other_vertex(v1).position.distance(top_pts.first) < 1.0e-3 }
+      ex_2_1 = v1.edges.find { |ed| ed != edge && ed.other_vertex(v1).position.distance(top_pts.last) < 1.0e-3 }
 
-      unless convex
-        if cap0 && stub_1_0 && stub_2_0
-          w0 = entities.add_face([stub_1_0, stub_2_0] + bot_arc)
-          if w0
-            w0.reverse! if w0.normal.dot(cap0_props[:normal]) < 0
-            w0.material = cap0_props[:mat]
-            w0.back_material = cap0_props[:bmat]
-            w0.layer = cap0_props[:layer]
-          end
-        end
-        if cap1 && stub_1_1 && stub_2_1
-          w1 = entities.add_face([stub_1_1, stub_2_1] + top_arc)
-          if w1
-            w1.reverse! if w1.normal.dot(cap1_props[:normal]) < 0
-            w1.material = cap1_props[:mat]
-            w1.back_material = cap1_props[:bmat]
-            w1.layer = cap1_props[:layer]
-          end
-        end
+      stub_1_0 = ex_1_0 || entities.add_line(v0_pos, bot_pts.first)
+      stub_2_0 = ex_2_0 || entities.add_line(v0_pos, bot_pts.last)
+      stub_1_1 = ex_1_1 || entities.add_line(v1_pos, top_pts.first)
+      stub_2_1 = ex_2_1 || entities.add_line(v1_pos, top_pts.last)
+
+      to_erase = [edge]
+      pending_caps = []
+
+      if convex && ex_1_0 && ex_2_0
+        to_erase.push(stub_1_0, stub_2_0)
+      else
+        pending_caps << {
+          s1: stub_1_0, s2: stub_2_0, arcs: bot_arc,
+          props: cap0_props, out_dir: v0_pos - v1_pos
+        }
       end
 
-      to_erase = [edge, stub_1_0, stub_2_0, stub_1_1, stub_2_1].compact.select(&:valid?)
+      if convex && ex_1_1 && ex_2_1
+        to_erase.push(stub_1_1, stub_2_1)
+      else
+        pending_caps << {
+          s1: stub_1_1, s2: stub_2_1, arcs: top_arc,
+          props: cap1_props, out_dir: v1_pos - v0_pos
+        }
+      end
+
+      to_erase = to_erase.compact.uniq.select(&:valid?)
       entities.erase_entities(to_erase) unless to_erase.empty?
+
+      pending_caps.each do |pc|
+        s1 = pc[:s1]
+        s2 = pc[:s2]
+        arcs = pc[:arcs].select(&:valid?)
+        next unless s1 && s1.valid? && s2 && s2.valid? && arcs.size == pc[:arcs].size
+
+        wf = entities.add_face([s1, s2] + arcs)
+        if wf && wf.valid?
+          ref_n = pc[:props] ? pc[:props][:normal] : pc[:out_dir]
+          wf.reverse! if ref_n && ref_n.length > 1.0e-6 && wf.normal.dot(ref_n) < 0
+          if pc[:props]
+            wf.material = pc[:props][:mat]
+            wf.back_material = pc[:props][:bmat]
+            wf.layer = pc[:props][:layer]
+          end
+        end
+
+        [s1, s2].each do |st|
+          next unless st && st.valid?
+          next unless st.faces.size == 2 && st.faces[0].normal.samedirection?(st.faces[1].normal)
+
+          entities.erase_entities(st)
+        end
+      end
 
       mid_edges = (1...(bot_pts.size - 1)).map { |k| entities.add_line(bot_pts[k], top_pts[k]) }
       raise 'Gagal membuat segmen lengkungan.' if mid_edges.any?(&:nil?)
@@ -683,6 +715,12 @@ module EXDPowerBar
 
       to_erase = (strip_faces + mid_edges + bot_arc + top_arc + [tan1, tan2]).compact.select(&:valid?)
       entities.erase_entities(to_erase) unless to_erase.empty?
+
+      [e1_0_ext, e2_0_ext, e1_1_ext, e2_1_ext].compact.uniq.select(&:valid?).each do |ex|
+        next unless ex.faces.size == 2 && ex.faces[0].normal.parallel?(ex.faces[1].normal)
+
+        entities.erase_entities(ex)
+      end
 
       [p1_bot, p2_bot, p1_top, p2_top].each { |pt| heal_collinear_vertex(entities, pt) }
       delete_record(entities, curve_id)

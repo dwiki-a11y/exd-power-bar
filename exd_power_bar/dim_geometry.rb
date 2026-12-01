@@ -283,6 +283,25 @@ module EXDPowerBar
           mid = Geom::Point3d.linear_combination(0.5, p0, 0.5, p1)
           away = mid - fc
           out_vec.reverse! if away.length > 1.0e-5 && away.dot(out_vec) < 0
+        elsif ed.faces.size >= 2
+          valid_faces = ed.faces.select(&:valid?)
+          if valid_faces.size >= 2
+            nsum = valid_faces[0].normal + valid_faces[1].normal
+            # Project nsum perpendicular to edge direction
+            nsum_perp = Geom::Vector3d.new(
+              nsum.x - dir.x * nsum.dot(dir),
+              nsum.y - dir.y * nsum.dot(dir),
+              nsum.z - dir.z * nsum.dot(dir)
+            )
+            if nsum_perp.length > 1.0e-4
+              out_vec = nsum_perp.normalize
+            else
+              mid = Geom::Point3d.linear_combination(0.5, p0, 0.5, p1)
+              fc_avg = Geom::Point3d.linear_combination(0.5, valid_faces[0].bounds.center, 0.5, valid_faces[1].bounds.center)
+              away = mid - fc_avg
+              out_vec.reverse! if away.length > 1.0e-5 && away.dot(out_vec) < 0
+            end
+          end
         end
 
         {
