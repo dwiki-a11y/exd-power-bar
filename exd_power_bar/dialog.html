@@ -874,8 +874,9 @@
       $('dimOffNum').value = fmt(state.dimOffset, state.unit);
       const offMax = state.unit === 'm' ? 3 : (state.unit === 'cm' ? 100 : (state.unit === 'inch' ? 40 : 1000));
       const offStep = state.unit === 'm' ? 0.05 : (state.unit === 'cm' || state.unit === 'inch' ? 1 : 10);
+      const objSpan = Math.max(Number(state.dimW) || 0, Number(state.dimD) || 0, Number(state.dimH) || 0, Number(state.dimEdgeTotal) || 0);
       $('dimOffRange').min = offStep;
-      $('dimOffRange').max = Math.max(offMax, Math.abs(state.dimOffset) * 1.5);
+      $('dimOffRange').max = Math.max(offMax, objSpan * 0.25, Math.abs(state.dimOffset) * 1.5);
       $('dimOffRange').step = offStep;
       $('dimOffRange').value = Math.max(offStep, state.dimOffset);
 
@@ -2091,10 +2092,10 @@
     b.onclick = () => pushGuidesUpdate({ spiral_orient: Number(b.dataset.ori), spiral: true, enabled: true });
   });
   document.querySelectorAll('#gColorChips .chip').forEach(b => {
-    b.onclick = () => pushGuidesUpdate({ color: b.dataset.col });
+    b.onclick = () => pushGuidesUpdate({ color: b.dataset.col, enabled: true });
   });
   document.querySelectorAll('#gWidthChips .chip').forEach(b => {
-    b.onclick = () => pushGuidesUpdate({ line_width: Number(b.dataset.lw) });
+    b.onclick = () => pushGuidesUpdate({ line_width: Number(b.dataset.lw), enabled: true });
   });
 
   $('btnApply').onclick = () => sendApply(false);

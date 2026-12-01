@@ -474,7 +474,19 @@ module EXDPowerBar
         has_y_chain = is_chain && y_ticks.size > 2
         has_z_chain = is_chain && z_ticks.size > 2
 
-        case dim_view.to_s
+        eff_view = dim_view.to_s
+        dx = (max_x - min_x).abs
+        dy = (max_y - min_y).abs
+        dz = (max_z - min_z).abs
+        if eff_view == 'front' && dx <= MIN_SPAN && dy > MIN_SPAN && dz > MIN_SPAN
+          eff_view = 'side'
+        elsif eff_view == 'side' && dy <= MIN_SPAN && dx > MIN_SPAN && dz > MIN_SPAN
+          eff_view = 'front'
+        elsif (eff_view == 'front' || eff_view == 'side') && dz <= MIN_SPAN && dx > MIN_SPAN && dy > MIN_SPAN
+          eff_view = 'top'
+        end
+
+        case eff_view
         when 'front'
           # Flat in XZ plane (y = min_y) for crisp Parallel Front View
           z_bar = placement.to_s == 'top' ? max_z : min_z
