@@ -11,7 +11,7 @@ require_relative 'tool'
 module EXDPowerBar
   extend self
 
-  VERSION = '1.0.0'.freeze unless defined?(VERSION)
+  VERSION = '1.1.0'.freeze unless defined?(VERSION)
   @last_tab = 'round'
 
   def last_tab
