@@ -1521,15 +1521,6 @@ module EXDPowerBar
         execute_bend_apply(!!coalesce)
       end
 
-      dialog.add_action_callback('check_update') do |_ctx|
-        Updater.check_for_update(force: true) { |res| send_update_info(res) }
-      end
-
-      dialog.add_action_callback('save_update_url') do |_ctx, url_val|
-        Updater.update_url = url_val.to_s
-        Updater.check_for_update(force: true) { |res| send_update_info(res) }
-      end
-
       dialog.add_action_callback('install_update') do |_ctx, rbz_url|
         Updater.download_and_install(rbz_url.to_s) do |ok, msg|
           if @dialog && @dialog_ready

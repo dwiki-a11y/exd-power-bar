@@ -6,13 +6,7 @@ module EXDPowerBar
   module Updater
     extend self
 
-    PREF_SECTION = 'EXDPowerBar'.freeze
-    PREF_KEY_URL = 'update_url'.freeze
-    # Isi URL default di sini sebelum dibagikan ke tim, misalnya:
-    # - GitHub Releases API : "https://api.github.com/repos/USERNAME/REPO/releases/latest"
-    # - GitHub Raw JSON     : "https://raw.githubusercontent.com/USERNAME/REPO/main/version.json"
-    # - Google Drive JSON   : "https://drive.google.com/file/d/FILE_ID/view?usp=sharing"
-    DEFAULT_UPDATE_URL = 'https://api.github.com/repos/dwiki-a11y/exd-power-bar/releases/latest'.freeze
+    GITHUB_RELEASES_URL = 'https://api.github.com/repos/dwiki-a11y/exd-power-bar/releases/latest'.freeze
 
     @session_checked = false
     @cached_info = nil
@@ -29,27 +23,13 @@ module EXDPowerBar
     end
 
     def update_url
-      saved = Sketchup.read_default(PREF_SECTION, PREF_KEY_URL, '').to_s.strip
-      saved.empty? ? DEFAULT_UPDATE_URL : saved
-    end
-
-    def update_url=(url)
-      Sketchup.write_default(PREF_SECTION, PREF_KEY_URL, url.to_s.strip)
-      @cached_info = nil
+      GITHUB_RELEASES_URL
     end
 
     def normalize_url(raw_url)
       u = raw_url.to_s.strip
       return '' if u.empty?
 
-      # Convert Google Drive share link -> direct download URL
-      if u =~ %r{drive\.google\.com/file/d/([a-zA-Z0-9_-]+)}
-        return "https://drive.google.com/uc?export=download&id=#{Regexp.last_match(1)}"
-      elsif u =~ %r{drive\.google\.com/open\?id=([a-zA-Z0-9_-]+)}
-        return "https://drive.google.com/uc?export=download&id=#{Regexp.last_match(1)}"
-      end
-
-      # Convert GitHub repo URL -> releases/latest API if user pasted repo link directly
       if u =~ %r{\Ahttps?://github\.com/([^/]+)/([^/]+?)(?:\.git|/releases.*)?/?\z}
         return "https://api.github.com/repos/#{Regexp.last_match(1)}/#{Regexp.last_match(2)}/releases/latest"
       end
@@ -240,7 +220,7 @@ module EXDPowerBar
             callback.call(
               stage: :unconfigured,
               current: res[:current],
-              message: 'Link sumber update belum diisi. Klik ikon pengaturan untuk menempel URL GitHub / Google Drive.'
+              message: 'Endpoint GitHub Releases belum dikonfigurasi.'
             )
           end
         else

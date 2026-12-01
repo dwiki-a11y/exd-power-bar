@@ -91,18 +91,6 @@
     background: rgba(16, 185, 129, .22);
     color: var(--green);
   }
-  .gear-btn {
-    border: 1px solid var(--border);
-    background: var(--card-2);
-    color: var(--muted);
-    border-radius: 999px;
-    padding: 3px 7px;
-    font: inherit;
-    font-size: 11px;
-    cursor: pointer;
-    line-height: 1.2;
-  }
-  .gear-btn:hover { border-color: var(--cyan); color: var(--text); }
   .update-banner {
     background: rgba(16, 185, 129, .12);
     border: 1px solid rgba(52, 211, 153, .45);
@@ -116,29 +104,6 @@
   }
   .update-banner strong { color: var(--green); display: block; font-size: 12px; }
   .update-banner span { color: var(--text); font-size: 10.5px; }
-  .update-panel {
-    background: #141a26;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 9px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 11px;
-  }
-  input[type="text"] {
-    flex: 1;
-    min-width: 0;
-    background: #0f131b;
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 5px 8px;
-    font: inherit;
-    font-size: 11.5px;
-    outline: none;
-  }
-  input[type="text"]:focus { border-color: var(--cyan); }
   .main-tabs button.active {
     background: linear-gradient(135deg, #2563eb, #0284c7);
     color: #fff;
@@ -226,7 +191,6 @@
     </div>
     <div class="header-right">
       <button id="btnQuickUpdate" type="button" class="update-btn-hdr" title="1-Klik cek &amp; pasang update terbaru dari GitHub">↻ Update</button>
-      <button id="btnUpdateToggle" type="button" class="gear-btn" title="Pengaturan Link Update (GitHub / Google Drive)">⚙</button>
       <span id="modeBadge" class="badge">Klik Edge</span>
     </div>
   </header>
@@ -237,21 +201,6 @@
       <span id="updateBannerNote">Versi terbaru siap dipasang.</span>
     </div>
     <button id="btnInstallUpdate" type="button" class="btn btn-primary" style="flex:0;padding:6px 10px;font-size:11px;white-space:nowrap">Update</button>
-  </div>
-
-  <div id="updatePanel" class="update-panel hidden">
-    <div class="row-head">
-      <span>Auto-Update (GitHub / Google Drive)</span>
-      <span class="sub" id="updateVerLabel">v1.0.0</span>
-    </div>
-    <div class="input-row">
-      <input id="updateUrlInput" type="text" placeholder="Link GitHub Repo / version.json / Google Drive">
-      <button id="btnSaveUpdateUrl" type="button" class="chip" style="padding:5px 9px">Simpan</button>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span id="updateStatusMsg" style="color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Belum diatur URL update tim.</span>
-      <button id="btnCheckUpdate" type="button" class="chip" style="white-space:nowrap">Cek Sekarang</button>
-    </div>
   </div>
 
   <nav class="main-tabs" id="mainTabs">
@@ -610,14 +559,8 @@
     const isBend = state.tab === 'bend';
     const isBevel = state.tab === 'bevel';
 
-    if (state.appVersion) {
-      $('updateVerLabel').textContent = 'v' + state.appVersion;
-      if (!pendingRbzUrl && !$('btnQuickUpdate').disabled) {
-        $('btnQuickUpdate').textContent = '↻ Update';
-      }
-    }
-    if (typeof state.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
-      $('updateUrlInput').value = state.updateUrl;
+    if (state.appVersion && !pendingRbzUrl && !$('btnQuickUpdate').disabled) {
+      $('btnQuickUpdate').textContent = '↻ Update v' + state.appVersion;
     }
 
     document.querySelectorAll('#mainTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
@@ -1410,24 +1353,13 @@
   };
   $('bendSegRange').onchange = () => maybeAutoUpdate();
 
-  // Auto-Updater UI (1-Klik Update + Pengaturan)
+  // Auto-Updater UI (GitHub 1-Klik Update)
   $('btnQuickUpdate').onclick = () => {
     if (!window.sketchup) return;
     $('btnQuickUpdate').disabled = true;
     $('btnQuickUpdate').textContent = 'Mengecek...';
     setStatus('Mengecek pembaruan dari GitHub...', false);
     window.sketchup.one_click_update();
-  };
-  $('btnUpdateToggle').onclick = () => $('updatePanel').classList.toggle('hidden');
-  $('btnSaveUpdateUrl').onclick = () => {
-    const url = $('updateUrlInput').value.trim();
-    state.updateUrl = url;
-    $('updateStatusMsg').textContent = url ? 'Menyimpan & mengecek update...' : 'URL dikosongkan.';
-    if (window.sketchup) window.sketchup.save_update_url(url);
-  };
-  $('btnCheckUpdate').onclick = () => {
-    $('updateStatusMsg').textContent = 'Mengecek versi terbaru...';
-    if (window.sketchup) window.sketchup.check_update();
   };
   $('btnInstallUpdate').onclick = () => {
     if (!pendingRbzUrl || !window.sketchup) return;
@@ -1441,82 +1373,45 @@
   window.onUpdateInfo = function(info) {
     if (!info) return;
     if (info.current) state.appVersion = info.current;
-    if (typeof info.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
-      $('updateUrlInput').value = info.updateUrl;
-    }
     const qbtn = $('btnQuickUpdate');
     const banner = $('updateBanner');
-    const msgEl = $('updateStatusMsg');
-    $('updateVerLabel').textContent = 'v' + state.appVersion;
 
     if (info.status === 'available' && info.rbzUrl) {
       pendingRbzUrl = info.rbzUrl;
       qbtn.textContent = '⬇ Update v' + info.latest;
       qbtn.classList.add('has-update');
-      $('updateBannerTitle').textContent = `Versi v${info.latest} tersedia!`;
+      $('updateBannerTitle').textContent = `Versi v${info.latest} tersedia di GitHub!`;
       $('updateBannerNote').textContent = info.notes ? info.notes.split('\n')[0].slice(0, 65) : 'Klik Update untuk pasang otomatis.';
       $('btnInstallUpdate').disabled = false;
       $('btnInstallUpdate').textContent = 'Update';
       banner.classList.remove('hidden');
-      msgEl.textContent = `Tersedia v${info.latest} (terpasang v${state.appVersion}).`;
-    } else if (info.status === 'up_to_date') {
+    } else {
       pendingRbzUrl = null;
-      qbtn.textContent = '↻ Update';
+      qbtn.textContent = '↻ Update v' + state.appVersion;
       qbtn.classList.remove('has-update');
       banner.classList.add('hidden');
-      msgEl.textContent = `Sudah versi terbaru (v${state.appVersion}).`;
-    } else if (info.status === 'unconfigured') {
-      pendingRbzUrl = null;
-      qbtn.textContent = '↻ Update';
-      qbtn.classList.remove('has-update');
-      banner.classList.add('hidden');
-      msgEl.textContent = 'Tempel link GitHub / Google Drive lalu Simpan.';
-    } else if (info.status === 'error') {
-      qbtn.textContent = '↻ Update';
-      msgEl.textContent = info.error || 'Gagal cek update.';
     }
   };
 
   window.onOneClickUpdateStage = function(res) {
     if (!res) return;
     const qbtn = $('btnQuickUpdate');
-    const msgEl = $('updateStatusMsg');
-    if (res.current) {
-      state.appVersion = res.current;
-      $('updateVerLabel').textContent = 'v' + state.appVersion;
-    }
+    if (res.current) state.appVersion = res.current;
 
     if (res.stage === 'downloading') {
       qbtn.disabled = true;
       qbtn.textContent = 'Mengunduh...';
-      msgEl.textContent = res.message;
       setStatus(res.message, false);
-    } else if (res.stage === 'installed') {
+    } else if (res.stage === 'installed' || res.stage === 'up_to_date') {
       qbtn.disabled = false;
-      qbtn.textContent = '↻ Update';
+      qbtn.textContent = '↻ Update v' + state.appVersion;
       qbtn.classList.remove('has-update');
       pendingRbzUrl = null;
       $('updateBanner').classList.add('hidden');
-      msgEl.textContent = res.message;
       setStatus(res.message, false);
-    } else if (res.stage === 'up_to_date') {
-      qbtn.disabled = false;
-      qbtn.textContent = '↻ Update';
-      qbtn.classList.remove('has-update');
-      pendingRbzUrl = null;
-      $('updateBanner').classList.add('hidden');
-      msgEl.textContent = res.message;
-      setStatus(res.message, false);
-    } else if (res.stage === 'unconfigured') {
-      qbtn.disabled = false;
-      qbtn.textContent = '↻ Update';
-      $('updatePanel').classList.remove('hidden');
-      msgEl.textContent = res.message;
-      setStatus(res.message, true);
     } else {
       qbtn.disabled = false;
-      qbtn.textContent = pendingRbzUrl ? ('⬇ Update v' + state.appVersion) : '↻ Update';
-      msgEl.textContent = res.message;
+      qbtn.textContent = pendingRbzUrl ? ('⬇ Update v' + state.appVersion) : ('↻ Update v' + state.appVersion);
       setStatus(res.message, true);
     }
   };
@@ -1525,15 +1420,13 @@
     $('btnInstallUpdate').disabled = false;
     $('btnInstallUpdate').textContent = 'Update';
     $('btnQuickUpdate').disabled = false;
-    $('btnQuickUpdate').textContent = '↻ Update';
+    $('btnQuickUpdate').textContent = '↻ Update v' + state.appVersion;
     if (ok) {
       pendingRbzUrl = null;
       $('updateBanner').classList.add('hidden');
       $('btnQuickUpdate').classList.remove('has-update');
-      $('updateStatusMsg').textContent = msg;
       setStatus(msg, false);
     } else {
-      $('updateStatusMsg').textContent = msg;
       setStatus(msg, true);
     }
   };
