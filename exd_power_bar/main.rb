@@ -1,0 +1,127 @@
+require 'sketchup.rb'
+require_relative 'round_geometry'
+require_relative 'bevel_geometry'
+require_relative 'jpp_geometry'
+require_relative 'bend_geometry'
+require_relative 'vector_geometry'
+require_relative 'updater'
+require_relative 'tool'
+
+module EXDPowerBar
+  extend self
+
+  VERSION = '1.0.0'.freeze unless defined?(VERSION)
+  @last_tab = 'round'
+
+  def last_tab
+    @last_tab
+  end
+
+  def last_tab=(tab)
+    @last_tab = %w[round bevel jpp bend vector].include?(tab.to_s) ? tab.to_s : 'round'
+  end
+
+  def activate(tab = nil)
+    model = Sketchup.active_model
+    return unless model
+
+    chosen = tab ? tab.to_s : @last_tab
+    @last_tab = chosen if tab
+    model.select_tool(Tool.new(chosen))
+  end
+
+  def reload
+    load File.join(__dir__, 'round_geometry.rb')
+    load File.join(__dir__, 'bevel_geometry.rb')
+    load File.join(__dir__, 'jpp_geometry.rb')
+    load File.join(__dir__, 'bend_geometry.rb')
+    load File.join(__dir__, 'vector_geometry.rb')
+    load File.join(__dir__, 'updater.rb')
+    load File.join(__dir__, 'tool.rb')
+    load __FILE__
+    true
+  end
+
+  unless file_loaded?(__FILE__)
+    icons_dir = File.join(__dir__, 'icons')
+    make_cmd = lambda do |title, tooltip, status, small, large, tab_arg|
+      cmd = UI::Command.new(title) { activate(tab_arg) }
+      cmd.tooltip = tooltip
+      cmd.status_bar_text = status
+      cmd.menu_text = title
+      cmd.small_icon = small if small && File.exist?(small)
+      cmd.large_icon = large if large && File.exist?(large)
+      cmd
+    end
+
+    cmd_main = make_cmd.call(
+      'EXD Power Bar',
+      'EXD Power Bar (Panel Utama)',
+      'Buka EXD Power Bar (otomatis mendeteksi seleksi atau tab terakhir).',
+      File.join(icons_dir, 'exd_24.png'),
+      File.join(icons_dir, 'exd_32.png'),
+      nil
+    )
+    cmd_round = make_cmd.call(
+      'EXD Round',
+      'EXD Round (Lengkung Sudut Edge)',
+      'Klik garis edge untuk melengkungkan sudut secara modular.',
+      File.join(icons_dir, 'tab_round_24.png'),
+      File.join(icons_dir, 'tab_round_32.png'),
+      'round'
+    )
+    cmd_bevel = make_cmd.call(
+      'EXD Bevel',
+      'EXD Bevel (Round Edges & Loop)',
+      'Bulatkan atau bevel tepi edge, loop kurva, dan sudut 3D.',
+      File.join(icons_dir, 'tab_bevel_24.png'),
+      File.join(icons_dir, 'tab_bevel_32.png'),
+      'bevel'
+    )
+    cmd_jpp = make_cmd.call(
+      'EXD Joint Push Pull',
+      'EXD Joint Push Pull',
+      'Dorong atau tebalkan permukaan datar maupun lengkung secara menyatu.',
+      File.join(icons_dir, 'tab_jpp_24.png'),
+      File.join(icons_dir, 'tab_jpp_32.png'),
+      'jpp'
+    )
+    cmd_bend = make_cmd.call(
+      'EXD Bend',
+      'EXD Bend (TrueBend)',
+      'Bengkokkan Group/Component secara presisi berdasarkan sudut & segmen.',
+      File.join(icons_dir, 'tab_bend_24.png'),
+      File.join(icons_dir, 'tab_bend_32.png'),
+      'bend'
+    )
+    cmd_vec = make_cmd.call(
+      'EXD Vector 3D',
+      'EXD Vector 3D (SVG / PDF / AI)',
+      'Ubah file SVG, PDF, atau Adobe AI otomatis menjadi objek 3D.',
+      File.join(icons_dir, 'tab_vector_24.png'),
+      File.join(icons_dir, 'tab_vector_32.png'),
+      'vector'
+    )
+
+    sub = UI.menu('Plugins').add_submenu('EXD Power Bar')
+    sub.add_item(cmd_main)
+    sub.add_separator
+    sub.add_item(cmd_round)
+    sub.add_item(cmd_bevel)
+    sub.add_item(cmd_jpp)
+    sub.add_item(cmd_bend)
+    sub.add_item(cmd_vec)
+
+    toolbar = UI::Toolbar.new('EXD Power Bar')
+    toolbar.add_item(cmd_main)
+    toolbar.add_separator
+    toolbar.add_item(cmd_round)
+    toolbar.add_item(cmd_bevel)
+    toolbar.add_item(cmd_jpp)
+    toolbar.add_item(cmd_bend)
+    toolbar.add_item(cmd_vec)
+    toolbar.restore
+
+    file_loaded(__FILE__)
+  end
+end

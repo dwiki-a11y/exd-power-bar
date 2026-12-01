@@ -1,0 +1,1473 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EXD Power Bar</title>
+<style>
+  :root {
+    --bg: #131720;
+    --card: #1b212e;
+    --card-2: #222938;
+    --border: #2e374a;
+    --text: #e2e8f0;
+    --muted: #8b9bb4;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+  .wrap { display: flex; flex-direction: column; min-height: 100vh; padding: 13px 15px; gap: 10px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { height: 22px; width: auto; display: block; object-fit: contain; }
+  .brand-text { display: flex; flex-direction: column; }
+  .brand h1 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand small { color: var(--muted); font-size: 10.5px; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card); color: var(--muted); white-space: nowrap;
+  }
+  .badge.create { color: var(--cyan); border-color: rgba(56,189,248,.35); background: rgba(56,189,248,.1); }
+  .badge.edit { color: var(--green); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.1); }
+
+  /* 5 Main plugin tabs: Round | Bevel | Push Pull | Vector 3D | Bend */
+  .main-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    background: #0d1017;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .main-tabs button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 7px 2px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all .14s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .main-tabs button small { font-size: 8.5px; font-weight: 400; opacity: 0.8; }
+
+  .header-right { display: flex; align-items: center; gap: 6px; }
+  .ver-pill {
+    border: 1px solid var(--border);
+    background: var(--card-2);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .12s, color .12s;
+  }
+  .ver-pill:hover { border-color: var(--cyan); color: var(--text); }
+  .ver-pill.has-update {
+    border-color: rgba(52, 211, 153, .6);
+    background: rgba(52, 211, 153, .14);
+    color: var(--green);
+  }
+  .update-banner {
+    background: rgba(16, 185, 129, .12);
+    border: 1px solid rgba(52, 211, 153, .45);
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .update-banner strong { color: var(--green); display: block; font-size: 12px; }
+  .update-banner span { color: var(--text); font-size: 10.5px; }
+  .update-panel {
+    background: #141a26;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+  }
+  input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    background: #0f131b;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font: inherit;
+    font-size: 11.5px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--cyan); }
+  .main-tabs button.active {
+    background: linear-gradient(135deg, #2563eb, #0284c7);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+
+  .preview-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+  .preview-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; gap: 8px; }
+  .preview-meta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  svg#plot { display: block; width: 100%; height: 92px; background: #0f131b; border-radius: 7px; border: 1px solid #242c3d; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+  .row-head span.sub { font-weight: 400; font-size: 11px; color: var(--muted); }
+
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: #0f131b; padding: 4px; border-radius: 8px; border: 1px solid var(--border); }
+  .segmented.two { grid-template-columns: repeat(2, 1fr); }
+  .segmented.four { grid-template-columns: repeat(4, 1fr); }
+  .segmented button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600;
+    padding: 6px 3px; border-radius: 6px; cursor: pointer; transition: all .12s;
+  }
+  .segmented button.active { background: var(--accent); color: #fff; }
+
+  .input-row { display: flex; gap: 6px; align-items: center; }
+  input[type="number"], select {
+    background: #0f131b; border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; outline: none;
+  }
+  input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+  input[type="number"] { flex: 1; min-width: 0; }
+  select { width: 72px; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 2px 0; }
+  input:disabled { opacity: .45; cursor: not-allowed; }
+
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip { background: var(--card-2); border: 1px solid var(--border); color: var(--muted); border-radius: 5px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+  .chip:hover:not(:disabled) { border-color: var(--cyan); color: var(--text); }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+
+  .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .toggle-row input { accent-color: var(--green); cursor: pointer; }
+
+  .file-btn {
+    width: 100%;
+    border: 1px dashed #3b82f6;
+    background: rgba(59, 130, 246, 0.1);
+    color: #93c5fd;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .12s;
+  }
+  .file-btn:hover { background: rgba(59, 130, 246, 0.2); }
+
+  .status { min-height: 18px; font-size: 11.5px; color: var(--muted); }
+  .status.error { color: var(--red); }
+  .status.ok { color: var(--green); }
+
+  .actions { display: flex; gap: 8px; margin-top: auto; }
+  .btn { border: 0; border-radius: 7px; padding: 9px 12px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .btn-primary { flex: 1; background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-primary:disabled { background: #334155; color: #94a3b8; cursor: not-allowed; }
+  .btn-secondary { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--muted); }
+  .btn-danger { background: rgba(248,113,113,.14); border: 1px solid rgba(248,113,113,.35); color: var(--red); }
+  .btn-danger:hover:not(:disabled) { background: rgba(248,113,113,.24); }
+  .hidden { display: none !important; }
+  .col-stack { display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="icons/exd_logo.png" alt="EXD">
+      <div class="brand-text">
+        <h1>EXD Power Bar</h1>
+        <small>Modular 3D Suite</small>
+      </div>
+    </div>
+    <div class="header-right">
+      <button id="btnUpdateToggle" type="button" class="ver-pill" title="Pengaturan &amp; Cek Update Otomatis">v1.0.0</button>
+      <span id="modeBadge" class="badge">Klik Edge</span>
+    </div>
+  </header>
+
+  <div id="updateBanner" class="update-banner hidden">
+    <div>
+      <strong id="updateBannerTitle">Update Tersedia!</strong>
+      <span id="updateBannerNote">Versi terbaru siap dipasang.</span>
+    </div>
+    <button id="btnInstallUpdate" type="button" class="btn btn-primary" style="flex:0;padding:6px 10px;font-size:11px;white-space:nowrap">Update</button>
+  </div>
+
+  <div id="updatePanel" class="update-panel hidden">
+    <div class="row-head">
+      <span>Auto-Update (GitHub / Google Drive)</span>
+      <span class="sub" id="updateVerLabel">v1.0.0</span>
+    </div>
+    <div class="input-row">
+      <input id="updateUrlInput" type="text" placeholder="Link GitHub Repo / version.json / Google Drive">
+      <button id="btnSaveUpdateUrl" type="button" class="chip" style="padding:5px 9px">Simpan</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span id="updateStatusMsg" style="color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Belum diatur URL update tim.</span>
+      <button id="btnCheckUpdate" type="button" class="chip" style="white-space:nowrap">Cek Sekarang</button>
+    </div>
+  </div>
+
+  <nav class="main-tabs" id="mainTabs">
+    <button type="button" data-tab="round" class="active">
+      Round
+      <small>Sudut</small>
+    </button>
+    <button type="button" data-tab="bevel">
+      Bevel
+      <small>Tepi</small>
+    </button>
+    <button type="button" data-tab="jpp">
+      Push Pull
+      <small>Joint</small>
+    </button>
+    <button type="button" data-tab="vector">
+      Vector 3D
+      <small>SVG/AI</small>
+    </button>
+    <button type="button" data-tab="bend">
+      Bend
+      <small>Lengkung</small>
+    </button>
+  </nav>
+
+  <section class="preview-box">
+    <div class="preview-meta">
+      <span id="targetInfo">Belum ada target dipilih</span>
+      <span id="metaRight"></span>
+    </div>
+    <svg id="plot" viewBox="0 0 320 92" aria-label="Pratinjau profil"></svg>
+  </section>
+
+  <!-- ROUND & BEVEL PANELS -->
+  <div id="edgePanels" class="col-stack">
+    <div class="card">
+      <div id="bevelPickWrap" class="col-stack hidden">
+        <div class="row-head">
+          <span>Mode Pilih Klik</span>
+          <span class="sub">Double-klik = Loop</span>
+        </div>
+        <div class="segmented two" id="pickTabs">
+          <button type="button" data-pick="loop" class="active">Auto Loop / Kurva</button>
+          <button type="button" data-pick="edge">Per Edge</button>
+        </div>
+      </div>
+
+      <div class="row-head">
+        <span id="styleTitle">Tipe Lengkungan</span>
+        <span class="sub" id="cornerType"></span>
+      </div>
+      <div class="segmented" id="styleTabs">
+        <button type="button" data-style="fillet" class="active">Round</button>
+        <button type="button" data-style="chamfer" id="midStyleBtn">Chamfer</button>
+        <button type="button" data-style="cove">Cove</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span id="radiusTitle">Radius</span>
+        <span class="sub" id="maxInfo">Maks: —</span>
+      </div>
+      <div class="input-row">
+        <input id="radiusNum" type="number" min="0.1" step="any" value="10">
+        <select id="unitSel">
+          <option value="mm">mm</option>
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+          <option value="inch">inch</option>
+        </select>
+      </div>
+      <input id="radiusRange" type="range" min="0.5" max="100" step="0.5" value="10">
+      <div class="chips" id="radiusPresets">
+        <button type="button" class="chip" data-pct="0.1">10%</button>
+        <button type="button" class="chip" data-pct="0.25">25%</button>
+        <button type="button" class="chip" data-pct="0.5">50%</button>
+        <button type="button" class="chip" data-pct="0.75">75%</button>
+      </div>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Segmen (Kehalusan)</span>
+        <span class="sub" id="segLabel">12 seg</span>
+      </div>
+      <div class="input-row">
+        <input id="segNum" type="number" min="2" max="64" step="1" value="12">
+        <input id="segRange" type="range" min="2" max="48" step="1" value="12" style="flex:2">
+      </div>
+      <div class="chips" id="segPresets">
+        <button type="button" class="chip" data-seg="6">6</button>
+        <button type="button" class="chip" data-seg="8">8</button>
+        <button type="button" class="chip" data-seg="12">12</button>
+        <button type="button" class="chip" data-seg="18">18</button>
+        <button type="button" class="chip" data-seg="24">24</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOINT PUSH PULL PANEL -->
+  <div id="jppPanels" class="col-stack hidden">
+    <div class="card">
+      <div class="row-head">
+        <span>Mode Push Pull</span>
+        <span class="sub" id="jppModeDesc">Lengkung Menyatu</span>
+      </div>
+      <div class="segmented four" id="jppModeTabs">
+        <button type="button" data-jmode="joint" class="active">Joint</button>
+        <button type="button" data-jmode="vector">Vector</button>
+        <button type="button" data-jmode="normal">Normal</button>
+        <button type="button" data-jmode="follow">Follow</button>
+      </div>
+
+      <div id="jppVecWrap" class="col-stack hidden">
+        <div class="row-head"><span>Arah Vektor</span></div>
+        <div class="segmented four" id="jppVecTabs">
+          <button type="button" data-vax="auto" class="active">Auto</button>
+          <button type="button" data-vax="z">Biru (Z)</button>
+          <button type="button" data-vax="x">Merah (X)</button>
+          <button type="button" data-vax="y">Hijau (Y)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span>Jarak / Ketebalan</span>
+        <span class="sub">Bisa negatif (−) untuk ke dalam</span>
+      </div>
+      <div class="input-row">
+        <input id="jppDistNum" type="number" step="any" value="20">
+        <select id="jppUnitSel">
+          <option value="mm">mm</option>
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+          <option value="inch">inch</option>
+        </select>
+      </div>
+      <input id="jppDistRange" type="range" min="-200" max="200" step="1" value="20">
+      <div class="chips" id="jppPresets">
+        <button type="button" class="chip" data-val="-20">-20</button>
+        <button type="button" class="chip" data-val="-10">-10</button>
+        <button type="button" class="chip" data-val="10">+10</button>
+        <button type="button" class="chip" data-val="20">+20</button>
+        <button type="button" class="chip" data-val="50">+50</button>
+        <button type="button" class="chip" data-val="100">+100</button>
+      </div>
+
+      <div class="row-head" style="margin-top:2px"><span>Finishing &amp; Dinding Tepi</span></div>
+      <div class="segmented two" id="jppFinTabs">
+        <button type="button" data-fin="thicken" class="active">Thickening (Solid)</button>
+        <button type="button" data-fin="offset">Push-Pull (Geser)</button>
+      </div>
+      <div class="segmented" id="jppBordTabs">
+        <button type="button" data-bord="contour" class="active">Keliling</button>
+        <button type="button" data-bord="grid">Per Face</button>
+        <button type="button" data-bord="none">Tanpa Dinding</button>
+      </div>
+
+      <label class="toggle-row">
+        <input id="jppSurfaceMode" type="checkbox" checked>
+        <span>Pilih 1 permukaan lengkung otomatis</span>
+      </label>
+      <label class="toggle-row">
+        <input id="jppMakeGroup" type="checkbox">
+        <span>Buat hasil sebagai Group baru</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- VECTOR 3D (SVG / PDF / AI) PANEL -->
+  <div id="vectorPanels" class="col-stack hidden">
+    <div class="card">
+      <button id="btnPickFile" type="button" class="file-btn">Pilih File Vektor (SVG / PDF / AI)</button>
+      <div id="vecPageRow" class="input-row hidden">
+        <span style="font-size:12px;color:var(--muted)">Halaman PDF:</span>
+        <input id="vecPageNum" type="number" min="1" max="1" value="1">
+        <span id="vecPageTotal" style="font-size:11px;color:var(--muted)">/ 1</span>
+      </div>
+
+      <div class="row-head">
+        <span>Mode Hasil 3D</span>
+        <span class="sub" id="vecOrigInfo">—</span>
+      </div>
+      <div class="segmented four" id="vecModeTabs">
+        <button type="button" data-vmode="extrude" class="active">Solid 3D</button>
+        <button type="button" data-vmode="stroke_3d">Line Art 3D</button>
+        <button type="button" data-vmode="faces_2d">Bidang 2D</button>
+        <button type="button" data-vmode="lines_2d">Garis 2D</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span>Lebar Target</span>
+        <button type="button" id="btnVecOrigW" class="chip">Ukuran Asli</button>
+      </div>
+      <div class="input-row">
+        <input id="vecWidthNum" type="number" min="1" step="any" value="200">
+        <select id="vecUnitSel">
+          <option value="mm">mm</option>
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+          <option value="inch">inch</option>
+        </select>
+      </div>
+
+      <div id="vecExtrudeWrap" class="col-stack">
+        <div class="row-head">
+          <span>Tinggi / Tebal 3D (Extrude)</span>
+          <span class="sub" id="vecExtVal">20 mm</span>
+        </div>
+        <div class="input-row">
+          <input id="vecExtNum" type="number" step="any" value="20">
+          <input id="vecExtRange" type="range" min="1" max="200" step="1" value="20" style="flex:2">
+        </div>
+      </div>
+
+      <div id="vecStrokeWrap" class="col-stack hidden">
+        <div class="row-head">
+          <span>Lebar Garis (Line Art Tebal)</span>
+          <span class="sub" id="vecStrokeVal">4 mm</span>
+        </div>
+        <div class="input-row">
+          <input id="vecStrokeNum" type="number" min="0.2" step="any" value="4">
+          <input id="vecStrokeRange" type="range" min="0.5" max="50" step="0.5" value="4" style="flex:2">
+        </div>
+      </div>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Kehalusan Kurva Bezier</span>
+        <span class="sub" id="vecSegLabel">10 seg</span>
+      </div>
+      <div class="input-row">
+        <input id="vecCurveSegNum" type="number" min="3" max="24" step="1" value="10">
+        <input id="vecCurveSegRange" type="range" min="3" max="24" step="1" value="10" style="flex:2">
+      </div>
+    </div>
+  </div>
+
+  <!-- BEND PANELS (TrueBend-style) -->
+  <div id="bendPanels" class="col-stack hidden">
+    <div class="card">
+      <div class="row-head">
+        <span>Arah Lengkungan (Sumbu)</span>
+        <span class="sub" id="bendPlaneDesc">X → Y (Merah ke Hijau)</span>
+      </div>
+      <div class="segmented four" id="bendPlaneTabs">
+        <button type="button" data-plane="xy" class="active">X → Y</button>
+        <button type="button" data-plane="xz">X → Z</button>
+        <button type="button" data-plane="yx">Y → X</button>
+        <button type="button" data-plane="yz">Y → Z</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span>Sudut Lengkungan (°)</span>
+        <span class="sub" id="bendAngleVal">90°</span>
+      </div>
+      <div class="input-row">
+        <input id="bendAngleNum" type="number" min="-360" max="360" step="1" value="90">
+        <span style="color:var(--muted);font-size:12px;padding-inline:4px">derajat</span>
+      </div>
+      <input id="bendAngleRange" type="range" min="-360" max="360" step="1" value="90">
+      <div class="chips" id="bendAnglePresets">
+        <button type="button" data-ang="-180" class="chip">-180°</button>
+        <button type="button" data-ang="-90" class="chip">-90°</button>
+        <button type="button" data-ang="-45" class="chip">-45°</button>
+        <button type="button" data-ang="45" class="chip">45°</button>
+        <button type="button" data-ang="90" class="chip">90°</button>
+        <button type="button" data-ang="180" class="chip">180°</button>
+        <button type="button" data-ang="360" class="chip">360°</button>
+      </div>
+
+      <div class="row-head" style="margin-top:4px">
+        <span>Segmen Lengkungan</span>
+        <span class="sub" id="bendSegLabel">16 seg</span>
+      </div>
+      <div class="input-row">
+        <input id="bendSegNum" type="number" min="2" max="48" step="1" value="16">
+        <input id="bendSegRange" type="range" min="2" max="48" step="1" value="16" style="flex:2">
+      </div>
+    </div>
+  </div>
+
+  <label class="toggle-row" style="padding-inline:2px">
+    <input id="autoUpdate" type="checkbox" checked>
+    <span>Auto-update model saat nilai diubah (Mode Edit)</span>
+  </label>
+
+  <div id="statusMsg" class="status">Klik garis edge di SketchUp untuk memulai.</div>
+
+  <div class="actions">
+    <button id="btnClear" type="button" class="btn btn-secondary">Pilih Ulang</button>
+    <button id="btnRestore" type="button" class="btn btn-danger hidden">Reset</button>
+    <button id="btnApply" type="button" class="btn btn-primary" disabled>Terapkan</button>
+  </div>
+</div>
+
+<script>
+  const UNIT_TO_MM = { mm: 1, cm: 10, m: 1000, inch: 25.4 };
+  const $ = id => document.getElementById(id);
+
+  let state = {
+    tab: 'round',
+    mode: 'pick',
+    unit: 'mm',
+    radius: 10,
+    segments: 12,
+    style: 'fillet',
+    pickMode: 'loop',
+    jppDist: 20,
+    jppMode: 'joint',
+    jppFinishing: 'thicken',
+    jppBorders: 'contour',
+    jppVecAxis: 'auto',
+    jppMakeGroup: false,
+    jppSurfaceMode: true,
+    vecFileName: null,
+    vecPages: 1,
+    vecPage: 1,
+    vecPathCount: 0,
+    vecOrigW: null,
+    vecOrigH: null,
+    vecWidth: 200,
+    vecExtrude: 20,
+    vecStroke: 4,
+    vecMode3d: 'extrude',
+    vecCurveSegs: 10,
+    vecSvgPreview: [],
+    bendAngle: 90,
+    bendSegments: 16,
+    bendPlane: 'xy',
+    bendTargetName: null,
+    bendDims: null,
+    appVersion: '1.0.0',
+    updateUrl: '',
+    count: 0,
+    maxRadius: null,
+    angleDeg: 90,
+    convex: true,
+    hint: null
+  };
+  let pendingRbzUrl = null;
+
+  function fmt(n, u) {
+    if (n == null || !Number.isFinite(n)) return '—';
+    const dec = u === 'm' ? 3 : (u === 'cm' || u === 'inch' ? 2 : 1);
+    return Number(n.toFixed(dec)).toString();
+  }
+
+  function syncState(next) {
+    state = Object.assign({}, state, next);
+    const isJpp = state.tab === 'jpp';
+    const isVec = state.tab === 'vector';
+    const isBend = state.tab === 'bend';
+    const isBevel = state.tab === 'bevel';
+
+    if (state.appVersion) {
+      $('updateVerLabel').textContent = 'v' + state.appVersion;
+      if (!pendingRbzUrl) $('btnUpdateToggle').textContent = 'v' + state.appVersion;
+    }
+    if (typeof state.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
+      $('updateUrlInput').value = state.updateUrl;
+    }
+
+    document.querySelectorAll('#mainTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    $('edgePanels').classList.toggle('hidden', isJpp || isVec || isBend);
+    $('jppPanels').classList.toggle('hidden', !isJpp);
+    $('vectorPanels').classList.toggle('hidden', !isVec);
+    $('bendPanels').classList.toggle('hidden', !isBend);
+
+    if (isBend) {
+      $('bendAngleNum').value = state.bendAngle;
+      $('bendAngleRange').value = state.bendAngle;
+      $('bendAngleVal').textContent = state.bendAngle + '°';
+      $('bendSegNum').value = state.bendSegments;
+      $('bendSegRange').value = state.bendSegments;
+      $('bendSegLabel').textContent = state.bendSegments + ' seg';
+
+      const planeDesc = {
+        xy: 'X → Y (Merah ke Hijau)',
+        xz: 'X → Z (Merah ke Biru)',
+        yx: 'Y → X (Hijau ke Merah)',
+        yz: 'Y → Z (Hijau ke Biru)'
+      };
+      $('bendPlaneDesc').textContent = planeDesc[state.bendPlane] || '';
+      document.querySelectorAll('#bendPlaneTabs button').forEach(b => b.classList.toggle('active', b.dataset.plane === state.bendPlane));
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (state.mode === 'create') {
+        badge.textContent = 'Siap Bend';
+        badge.classList.add('create');
+        $('btnApply').textContent = 'Terapkan Bend';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.add('hidden');
+      } else if (state.mode === 'edit') {
+        badge.textContent = 'Edit Modular';
+        badge.classList.add('edit');
+        $('btnApply').textContent = 'Update Bend';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.remove('hidden');
+        $('btnRestore').textContent = 'Reset Lurus';
+      } else {
+        badge.textContent = 'Klik Group';
+        $('btnApply').textContent = 'Terapkan Bend';
+        $('btnApply').disabled = true;
+        $('btnRestore').classList.add('hidden');
+      }
+      $('targetInfo').textContent = state.bendTargetName || 'Belum ada Group/Component';
+      $('metaRight').textContent = state.bendDims || 'TrueBend 3D';
+    } else if (isVec) {
+      $('vecUnitSel').value = state.unit;
+      $('vecWidthNum').value = fmt(state.vecWidth, state.unit);
+      $('vecExtNum').value = fmt(state.vecExtrude, state.unit);
+      $('vecExtVal').textContent = fmt(state.vecExtrude, state.unit) + ' ' + state.unit;
+      $('vecStrokeNum').value = fmt(state.vecStroke, state.unit);
+      $('vecStrokeVal').textContent = fmt(state.vecStroke, state.unit) + ' ' + state.unit;
+      $('vecCurveSegNum').value = state.vecCurveSegs;
+      $('vecCurveSegRange').value = state.vecCurveSegs;
+      $('vecSegLabel').textContent = state.vecCurveSegs + ' seg';
+
+      const extMax = state.unit === 'm' ? 2 : (state.unit === 'cm' ? 50 : (state.unit === 'inch' ? 20 : 250));
+      const extStep = state.unit === 'm' ? 0.01 : (state.unit === 'cm' || state.unit === 'inch' ? 0.1 : 1);
+      $('vecExtRange').min = extStep;
+      $('vecExtRange').max = Math.max(extMax, Math.abs(state.vecExtrude) * 1.5);
+      $('vecExtRange').step = extStep;
+      $('vecExtRange').value = Math.max(extStep, state.vecExtrude);
+
+      const stMax = state.unit === 'm' ? 0.2 : (state.unit === 'cm' ? 10 : (state.unit === 'inch' ? 4 : 50));
+      $('vecStrokeRange').min = extStep * 0.5;
+      $('vecStrokeRange').max = Math.max(stMax, state.vecStroke * 1.5);
+      $('vecStrokeRange').step = extStep * 0.5;
+      $('vecStrokeRange').value = state.vecStroke;
+
+      document.querySelectorAll('#vecModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.vmode === state.vecMode3d));
+      const showExt = state.vecMode3d === 'extrude' || state.vecMode3d === 'stroke_3d';
+      $('vecExtrudeWrap').classList.toggle('hidden', !showExt);
+      $('vecStrokeWrap').classList.toggle('hidden', state.vecMode3d !== 'stroke_3d');
+
+      const hasMultiPage = state.vecPages > 1;
+      $('vecPageRow').classList.toggle('hidden', !hasMultiPage);
+      $('vecPageNum').max = Math.max(1, state.vecPages);
+      $('vecPageNum').value = state.vecPage;
+      $('vecPageTotal').textContent = '/ ' + state.vecPages;
+
+      $('vecOrigInfo').textContent = state.vecOrigW ? `${fmt(state.vecOrigW, state.unit)} × ${fmt(state.vecOrigH, state.unit)} ${state.unit}` : '—';
+      $('btnVecOrigW').disabled = !state.vecOrigW;
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (state.mode === 'edit') {
+        badge.textContent = 'Edit Modular';
+        badge.classList.add('edit');
+        $('btnApply').textContent = 'Update Vector 3D';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.remove('hidden');
+        $('btnRestore').textContent = 'Hapus';
+      } else if (state.mode === 'create' && state.vecFileName) {
+        badge.textContent = 'Siap 3D';
+        badge.classList.add('create');
+        $('btnApply').textContent = 'Buat 3D Object';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.add('hidden');
+      } else {
+        badge.textContent = 'Pilih File';
+        $('btnApply').textContent = 'Buat 3D Object';
+        $('btnApply').disabled = true;
+        $('btnRestore').classList.add('hidden');
+      }
+      $('targetInfo').textContent = state.vecFileName ? `${state.vecFileName} (${state.vecPathCount} path)` : 'Belum ada file vektor';
+      $('metaRight').textContent = state.vecMode3d === 'stroke_3d' ? 'Line Art → 3D' : 'Klik model = geser letak';
+    } else if (isJpp) {
+      $('jppUnitSel').value = state.unit;
+      $('jppDistNum').value = fmt(state.jppDist, state.unit);
+
+      const scaleMax = state.unit === 'm' ? 2 : (state.unit === 'cm' ? 50 : (state.unit === 'inch' ? 24 : 250));
+      const step = state.unit === 'm' ? 0.01 : (state.unit === 'cm' || state.unit === 'inch' ? 0.1 : 1);
+      const absD = Math.abs(state.jppDist || 0);
+      const bound = Math.max(scaleMax, absD * 1.5);
+      $('jppDistRange').min = -Number(bound.toFixed(2));
+      $('jppDistRange').max = Number(bound.toFixed(2));
+      $('jppDistRange').step = step;
+      $('jppDistRange').value = state.jppDist;
+
+      document.querySelectorAll('#jppModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.jmode === state.jppMode));
+      $('jppVecWrap').classList.toggle('hidden', state.jppMode !== 'vector');
+      document.querySelectorAll('#jppVecTabs button').forEach(b => b.classList.toggle('active', b.dataset.vax === state.jppVecAxis));
+      document.querySelectorAll('#jppFinTabs button').forEach(b => b.classList.toggle('active', b.dataset.fin === state.jppFinishing));
+      document.querySelectorAll('#jppBordTabs button').forEach(b => b.classList.toggle('active', b.dataset.bord === state.jppBorders));
+      $('jppSurfaceMode').checked = !!state.jppSurfaceMode;
+      $('jppMakeGroup').checked = !!state.jppMakeGroup;
+
+      const modeDesc = { joint: 'Lengkung Menyatu', vector: 'Arah Sumbu Tetap', normal: 'Tegak Lurus Per Face', follow: 'Arah Rata-rata' };
+      $('jppModeDesc').textContent = modeDesc[state.jppMode] || '';
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (state.mode === 'create') {
+        badge.textContent = 'Siap JPP';
+        badge.classList.add('create');
+        $('btnApply').textContent = 'Terapkan JPP';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.add('hidden');
+        $('targetInfo').textContent = state.count + ' face dipilih';
+      } else if (state.mode === 'edit') {
+        badge.textContent = 'Edit Modular';
+        badge.classList.add('edit');
+        $('btnApply').textContent = 'Update Nilai';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.remove('hidden');
+        $('btnRestore').textContent = 'Reset';
+        $('targetInfo').textContent = state.count + ' JPP aktif';
+      } else {
+        badge.textContent = 'Klik Face';
+        $('btnApply').textContent = 'Terapkan JPP';
+        $('btnApply').disabled = true;
+        $('btnRestore').classList.add('hidden');
+        $('targetInfo').textContent = 'Belum ada face dipilih';
+      }
+      $('metaRight').textContent = 'Shift+Klik = Tambah';
+    } else {
+      $('bevelPickWrap').classList.toggle('hidden', !isBevel);
+      $('midStyleBtn').textContent = isBevel ? 'Bevel' : 'Chamfer';
+      $('styleTitle').textContent = isBevel ? 'Profil Tepi' : 'Tipe Lengkungan';
+      $('radiusTitle').textContent = isBevel ? 'Offset / Radius' : 'Radius';
+
+      const segMax = isBevel ? 32 : 64;
+      const sliderMax = isBevel ? 24 : 48;
+      $('segNum').max = segMax;
+      $('segRange').max = sliderMax;
+
+      $('unitSel').value = state.unit;
+      $('radiusNum').value = fmt(state.radius, state.unit);
+      $('segNum').value = state.segments;
+      $('segRange').value = Math.min(sliderMax, Math.max(2, state.segments));
+      $('segLabel').textContent = state.style === 'chamfer' ? '1 seg (datar)' : state.segments + ' seg';
+
+      const maxR = state.maxRadius && state.maxRadius > 0 ? state.maxRadius : Math.max(100, state.radius * 2);
+      const step = state.unit === 'm' ? 0.001 : (state.unit === 'cm' || state.unit === 'inch' ? 0.05 : 0.5);
+      $('radiusRange').min = step;
+      $('radiusRange').max = Number((maxR * 0.99).toFixed(4));
+      $('radiusRange').step = step;
+      $('radiusRange').value = Math.min(Number($('radiusRange').max), Math.max(step, state.radius));
+
+      $('maxInfo').textContent = state.maxRadius ? 'Maks: ' + fmt(state.maxRadius, state.unit) + ' ' + state.unit : 'Maks: bebas';
+      document.querySelectorAll('#radiusPresets .chip').forEach(b => b.disabled = !state.maxRadius);
+
+      document.querySelectorAll('#pickTabs button').forEach(b => b.classList.toggle('active', b.dataset.pick === state.pickMode));
+      document.querySelectorAll('#styleTabs button').forEach(b => b.classList.toggle('active', b.dataset.style === state.style));
+
+      const isChamfer = state.style === 'chamfer';
+      $('segNum').disabled = isChamfer;
+      $('segRange').disabled = isChamfer;
+      document.querySelectorAll('#segPresets .chip').forEach(b => b.disabled = isChamfer);
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (state.mode === 'create') {
+        badge.textContent = isBevel ? 'Siap Bevel' : 'Siap Round';
+        badge.classList.add('create');
+        $('btnApply').textContent = isBevel ? 'Terapkan Bevel' : 'Terapkan Round';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.add('hidden');
+        $('targetInfo').textContent = state.count + (isBevel ? ' edge dipilih' : ' sudut dipilih');
+      } else if (state.mode === 'edit') {
+        badge.textContent = 'Edit Modular';
+        badge.classList.add('edit');
+        $('btnApply').textContent = 'Update Nilai';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.remove('hidden');
+        $('btnRestore').textContent = 'Reset Tajam';
+        $('targetInfo').textContent = state.count + (isBevel ? ' bevel aktif' : ' round aktif');
+      } else {
+        badge.textContent = isBevel ? 'Klik Edge / Loop' : 'Klik Edge';
+        $('btnApply').textContent = isBevel ? 'Terapkan Bevel' : 'Terapkan Round';
+        $('btnApply').disabled = true;
+        $('btnRestore').classList.add('hidden');
+        $('targetInfo').textContent = 'Belum ada edge dipilih';
+      }
+
+      if (isBevel) {
+        $('metaRight').textContent = 'Shift+Klik = Tambah';
+        $('cornerType').textContent = 'Loop / Tepi 3D';
+      } else {
+        $('metaRight').textContent = state.angleDeg ? 'Sudut ' + state.angleDeg + '°' : '';
+        $('cornerType').textContent = state.convex === true ? 'Sudut Luar' : (state.convex === false ? 'Sudut Dalam' : 'Sudut 3D / 2D');
+      }
+    }
+
+    if (state.hint) setStatus(state.hint, true);
+    else if (state.mode === 'pick') {
+      if (isBend) setStatus('Klik Group atau Component di SketchUp yang ingin dibengkokkan.', false);
+      else if (isVec) setStatus('Pilih file .svg, .pdf, atau .ai untuk diubah menjadi objek 3D.', false);
+      else if (isJpp) setStatus('Klik face atau permukaan lengkung untuk Push Pull.', false);
+      else if (isBevel) setStatus('Klik edge, loop kurva, atau face pada model.', false);
+      else setStatus('Klik garis edge sudut pada model (Shift+Klik untuk banyak).', false);
+    } else if (state.mode === 'create') {
+      if (isBend) setStatus('Atur sumbu, sudut (-360..360°), dan segmen lalu klik Terapkan Bend.', false);
+      else setStatus(isVec ? 'Atur ukuran & ketebalan, klik model untuk posisi, lalu Buat 3D Object.' : 'Atur nilai lalu klik Terapkan (atau tekan Enter).', false);
+    }
+
+    drawPreviewSvg();
+  }
+
+  function setStatus(msg, isError) {
+    const el = $('statusMsg');
+    el.textContent = msg;
+    el.className = 'status ' + (isError ? 'error' : (msg ? 'ok' : ''));
+  }
+
+  function sendPreview() {
+    if (window.sketchup) {
+      if (state.tab === 'vector') {
+        window.sketchup.preview_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit);
+      } else if (state.tab === 'bend') {
+        window.sketchup.preview_bend(state.bendAngle, state.bendSegments, state.bendPlane);
+      } else {
+        const val = state.tab === 'jpp' ? state.jppDist : state.radius;
+        window.sketchup.preview(val, state.segments, state.style, state.unit);
+      }
+    }
+    drawPreviewSvg();
+  }
+
+  function sendJppOptions() {
+    if (window.sketchup) {
+      window.sketchup.set_jpp_options(state.jppMode, state.jppFinishing, state.jppBorders, state.jppVecAxis, state.jppMakeGroup, state.jppSurfaceMode);
+    }
+  }
+
+  function sendApply(coalesce) {
+    if (!window.sketchup) return;
+    if (state.tab === 'bend') {
+      if (!Number.isFinite(state.bendAngle) || Math.abs(state.bendAngle) < 0.5) {
+        setStatus('Masukkan sudut lengkung minimal 0.5° (tidak boleh 0°).', true);
+        return;
+      }
+      window.sketchup.apply_bend(state.bendAngle, state.bendSegments, state.bendPlane, !!coalesce);
+    } else if (state.tab === 'vector') {
+      if (!(state.vecWidth > 0)) { setStatus('Lebar target harus lebih dari 0.', true); return; }
+      window.sketchup.apply_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit, !!coalesce);
+    } else if (state.tab === 'jpp') {
+      if (!Number.isFinite(state.jppDist) || Math.abs(state.jppDist) < 0.0001) {
+        setStatus('Masukkan jarak Push Pull tidak boleh 0.', true);
+        return;
+      }
+      window.sketchup.apply(state.jppDist, state.segments, state.style, state.unit, !!coalesce);
+    } else {
+      if (!(state.radius > 0)) { setStatus('Masukkan nilai radius lebih dari 0.', true); return; }
+      window.sketchup.apply(state.radius, state.segments, state.style, state.unit, !!coalesce);
+    }
+  }
+
+  function maybeAutoUpdate() {
+    if (state.mode === 'edit' && $('autoUpdate').checked) sendApply(true);
+  }
+
+  function drawPreviewSvg() {
+    const svg = $('plot');
+    svg.replaceChildren();
+    const ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      svg.appendChild(n);
+      return n;
+    };
+
+    if (state.tab === 'bend') {
+      const ang = Math.max(-360, Math.min(360, Number(state.bendAngle) || 0));
+      const sign = ang >= 0 ? -1 : 1;
+      const baseY = ang >= 0 ? 74 : 20;
+      const absA = Math.abs(ang);
+      const lift = Math.min(48, (absA / 180) * 44);
+      const ctrlY = baseY + sign * lift;
+      const endY = absA > 180 ? baseY + sign * (48 - (absA - 180) * 0.14) : ctrlY;
+      el('line', { x1: 148, y1: baseY, x2: 294, y2: baseY, stroke: '#475569', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+      const segs = Math.min(18, Math.max(2, Number(state.bendSegments) || 12));
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const x = (1 - t) * (1 - t) * 148 + 2 * (1 - t) * t * 221 + t * t * 290;
+        const y = (1 - t) * (1 - t) * baseY + 2 * (1 - t) * t * ctrlY + t * t * endY;
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      el('polyline', {
+        points: pts.join(' '),
+        fill: 'none',
+        stroke: '#38bdf8',
+        'stroke-width': 3.5,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round'
+      });
+      const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
+      t1.textContent = `${ang}° · ${state.bendPlane.toUpperCase()}`;
+      const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
+      t2.textContent = `${state.bendSegments} segmen iris`;
+      const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
+      t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Cage Preview' : 'TrueBend 3D');
+      return;
+    }
+
+    if (state.tab === 'vector') {
+      if (state.vecSvgPreview && state.vecSvgPreview.length > 0) {
+        const closedD = state.vecSvgPreview.filter(p => p.closed).map(p => p.d).join(' ');
+        const openD = state.vecSvgPreview.filter(p => !p.closed).map(p => p.d).join(' ');
+        const showExt = state.vecMode3d === 'extrude' || state.vecMode3d === 'stroke_3d';
+        const showFill = state.vecMode3d === 'extrude' || state.vecMode3d === 'faces_2d';
+
+        if (showExt && closedD) {
+          const depthPx = Math.min(7, Math.max(1.5, (state.vecExtrude / Math.max(1, state.vecWidth)) * 55));
+          el('path', {
+            d: closedD,
+            transform: `translate(${depthPx.toFixed(1)}, ${depthPx.toFixed(1)})`,
+            fill: 'rgba(37, 99, 235, 0.28)',
+            'fill-rule': 'evenodd',
+            stroke: '#475569',
+            'stroke-width': 0.9,
+            'stroke-linejoin': 'round'
+          });
+        }
+        if (closedD) {
+          el('path', {
+            d: closedD,
+            fill: showFill ? 'rgba(56, 189, 248, 0.24)' : 'none',
+            'fill-rule': 'evenodd',
+            stroke: '#38bdf8',
+            'stroke-width': state.vecMode3d === 'stroke_3d' ? 2.4 : 1.3,
+            'stroke-linejoin': 'round'
+          });
+        }
+        if (openD) {
+          el('path', {
+            d: openD,
+            fill: 'none',
+            stroke: '#38bdf8',
+            'stroke-width': state.vecMode3d === 'stroke_3d' ? 2.4 : 1.3,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          });
+        }
+      } else {
+        const t = el('text', { x: 160, y: 50, fill: '#64748b', 'font-size': 12, 'text-anchor': 'middle' });
+        t.textContent = 'Pratinjau vektor SVG / PDF / AI';
+      }
+      return;
+    }
+
+    if (state.tab === 'jpp') {
+      const dSign = state.jppDist >= 0 ? -1 : 1;
+      const off = Math.min(24, Math.max(8, Math.abs(state.jppDist) * 0.45)) * dSign;
+      const basePath = 'M 155 64 Q 210 28 285 58';
+      const offPath = `M 155 ${64 + off} Q 210 ${28 + off} 285 ${58 + off}`;
+      if (state.jppFinishing === 'thicken' || state.jppBorders !== 'none') {
+        el('path', {
+          d: `M 155 64 Q 210 28 285 58 L 285 ${58 + off} Q 210 ${28 + off} 155 ${64 + off} Z`,
+          fill: 'rgba(56,189,248,0.16)',
+          stroke: state.jppBorders === 'none' ? 'none' : '#38bdf8',
+          'stroke-width': 1.5
+        });
+      }
+      el('path', { d: basePath, fill: 'none', stroke: state.jppFinishing === 'thicken' ? '#94a3b8' : '#475569', 'stroke-width': 2, 'stroke-dasharray': state.jppFinishing === 'thicken' ? '' : '4 3' });
+      el('path', { d: offPath, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.6, 'stroke-linecap': 'round' });
+
+      const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
+      t1.textContent = (state.jppDist >= 0 ? '+' : '') + fmt(state.jppDist, state.unit) + ' ' + state.unit;
+      const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
+      t2.textContent = `${state.jppMode.toUpperCase()} · ${state.jppFinishing === 'thicken' ? 'Solid' : 'Geser'}`;
+      const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
+      t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Preview 3D' : 'Tab Push Pull');
+      return;
+    }
+
+    if (state.tab === 'bevel') {
+      const cx = 215, cy = 18, arm = 60;
+      const ratio = state.maxRadius && state.maxRadius > 0
+        ? Math.min(0.86, Math.max(0.12, state.radius / state.maxRadius))
+        : 0.44;
+      const r = arm * 0.68 * ratio;
+      const p1x = cx - r, p1y = cy, p2x = cx, p2y = cy + r;
+
+      el('path', { d: `M ${cx - arm} ${cy} L ${cx} ${cy} L ${cx} ${cy + arm}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+
+      const pts = [];
+      const segs = state.style === 'chamfer' ? 1 : Math.min(18, Math.max(2, state.segments));
+      if (state.style === 'chamfer') {
+        pts.push([p1x, p1y], [p2x, p2y]);
+      } else if (state.style === 'cove') {
+        for (let i = 0; i <= segs; i++) {
+          const a = Math.PI - (Math.PI / 2) * (i / segs);
+          pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+        }
+      } else {
+        const ccx = cx - r, ccy = cy + r;
+        for (let i = 0; i <= segs; i++) {
+          const a = -Math.PI / 2 + (Math.PI / 2) * (i / segs);
+          pts.push([ccx + Math.cos(a) * r, ccy + Math.sin(a) * r]);
+        }
+      }
+
+      const curveD = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      const fullD = `M ${cx - arm} ${cy} L ${p1x} ${p1y} ${curveD.replace(/^M/, 'L')} L ${cx} ${cy + arm}`;
+      el('path', { d: `${fullD} L ${cx - arm} ${cy + arm} Z`, fill: 'rgba(56,189,248,0.14)', stroke: 'none' });
+      el('path', { d: fullD, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      pts.forEach(p => el('circle', { cx: p[0], cy: p[1], r: 2.1, fill: '#f8fafc' }));
+    } else {
+      const cx = 198, cy = 20, arm = 64;
+      const angleRad = ((state.angleDeg || 90) * Math.PI) / 180;
+      const half = angleRad / 2;
+      const leftDir = [-Math.sin(half), Math.cos(half)];
+      const rightDir = [Math.sin(half), Math.cos(half)];
+      const ax = cx + leftDir[0] * arm, ay = cy + leftDir[1] * arm;
+      const bx = cx + rightDir[0] * arm, by = cy + rightDir[1] * arm;
+
+      el('path', { d: `M ${ax} ${ay} L ${cx} ${cy} L ${bx} ${by}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+
+      const ratio = state.maxRadius && state.maxRadius > 0
+        ? Math.min(0.88, Math.max(0.08, state.radius / state.maxRadius))
+        : 0.42;
+      const t = arm * 0.72 * ratio;
+      const p1x = cx + leftDir[0] * t, p1y = cy + leftDir[1] * t;
+      const p2x = cx + rightDir[0] * t, p2y = cy + rightDir[1] * t;
+
+      const pts = [];
+      const segs = state.style === 'chamfer' ? 1 : Math.min(20, Math.max(2, state.segments));
+      if (state.style === 'chamfer') {
+        pts.push([p1x, p1y], [p2x, p2y]);
+      } else if (state.style === 'cove') {
+        const a1 = Math.atan2(p1y - cy, p1x - cx), a2 = Math.atan2(p2y - cy, p2x - cx);
+        let da = a2 - a1; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        for (let i = 0; i <= segs; i++) {
+          const a = a1 + (da * i) / segs;
+          pts.push([cx + Math.cos(a) * t, cy + Math.sin(a) * t]);
+        }
+      } else {
+        const rArc = t * Math.tan(half), ccx = cx, ccy = cy + rArc / Math.sin(half);
+        const a1 = Math.atan2(p1y - ccy, p1x - ccx), a2 = Math.atan2(p2y - ccy, p2x - ccx);
+        let da = a2 - a1; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        for (let i = 0; i <= segs; i++) {
+          const a = a1 + (da * i) / segs;
+          pts.push([ccx + Math.cos(a) * rArc, ccy + Math.sin(a) * rArc]);
+        }
+      }
+
+      const curveD = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      const fullD = `M ${ax} ${ay} L ${p1x} ${p1y} ${curveD.replace(/^M/, 'L')} L ${bx} ${by}`;
+      el('path', { d: `${fullD} L ${cx} ${cy + arm * 1.1} Z`, fill: 'rgba(56,189,248,0.14)', stroke: 'none' });
+      el('path', { d: fullD, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      pts.forEach(p => el('circle', { cx: p[0], cy: p[1], r: 2.1, fill: '#f8fafc' }));
+    }
+
+    const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
+    t1.textContent = 'R = ' + fmt(state.radius, state.unit) + ' ' + state.unit;
+    const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
+    t2.textContent = state.style === 'chamfer' ? (state.tab === 'bevel' ? 'Bevel datar' : 'Chamfer datar') : `${state.segments} segmen`;
+    const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
+    t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Preview 3D' : `Tab ${state.tab === 'bevel' ? 'Bevel' : 'Round'}`);
+  }
+
+  document.querySelectorAll('#mainTabs button').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.tab === state.tab) return;
+      if (window.sketchup) window.sketchup.set_tab(b.dataset.tab);
+      else syncState({ tab: b.dataset.tab });
+    };
+  });
+
+  // Round / Bevel
+  document.querySelectorAll('#pickTabs button').forEach(b => {
+    b.onclick = () => {
+      state.pickMode = b.dataset.pick;
+      syncState({ pickMode: state.pickMode });
+      if (window.sketchup) window.sketchup.set_pick_mode(state.pickMode);
+    };
+  });
+
+  document.querySelectorAll('#styleTabs button').forEach(b => {
+    b.onclick = () => {
+      state.style = b.dataset.style;
+      syncState({ style: state.style });
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
+  $('radiusNum').oninput = () => {
+    const val = $('radiusNum').valueAsNumber;
+    if (Number.isFinite(val) && val > 0) {
+      state.radius = val;
+      $('radiusRange').value = Math.min(Number($('radiusRange').max), Math.max(Number($('radiusRange').min), val));
+      sendPreview();
+    }
+  };
+  $('radiusNum').onchange = () => maybeAutoUpdate();
+  $('radiusNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
+
+  $('radiusRange').oninput = () => {
+    const val = $('radiusRange').valueAsNumber;
+    state.radius = val;
+    $('radiusNum').value = fmt(val, state.unit);
+    sendPreview();
+  };
+  $('radiusRange').onchange = () => maybeAutoUpdate();
+
+  function changeUnit(nextUnit) {
+    const scale = (UNIT_TO_MM[state.unit] || 1) / (UNIT_TO_MM[nextUnit] || 1);
+    state.radius *= scale;
+    state.jppDist *= scale;
+    state.vecWidth *= scale;
+    state.vecExtrude *= scale;
+    state.vecStroke *= scale;
+    if (state.vecOrigW) state.vecOrigW *= scale;
+    if (state.vecOrigH) state.vecOrigH *= scale;
+    if (state.maxRadius) state.maxRadius *= scale;
+    state.unit = nextUnit;
+    syncState(state);
+    sendPreview();
+  }
+  $('unitSel').onchange = () => changeUnit($('unitSel').value);
+  $('jppUnitSel').onchange = () => changeUnit($('jppUnitSel').value);
+  $('vecUnitSel').onchange = () => changeUnit($('vecUnitSel').value);
+
+  document.querySelectorAll('#radiusPresets .chip').forEach(b => {
+    b.onclick = () => {
+      if (!state.maxRadius) return;
+      state.radius = Number((state.maxRadius * Number(b.dataset.pct)).toFixed(3));
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
+  $('segNum').oninput = () => {
+    const maxS = state.tab === 'bevel' ? 32 : 64;
+    const v = Math.round($('segNum').valueAsNumber);
+    if (Number.isInteger(v) && v >= 2 && v <= maxS) {
+      state.segments = v;
+      $('segRange').value = Math.min(state.tab === 'bevel' ? 24 : 48, v);
+      $('segLabel').textContent = v + ' seg';
+      sendPreview();
+    }
+  };
+  $('segNum').onchange = () => maybeAutoUpdate();
+
+  $('segRange').oninput = () => {
+    const v = Math.round($('segRange').valueAsNumber);
+    state.segments = v;
+    $('segNum').value = v;
+    $('segLabel').textContent = v + ' seg';
+    sendPreview();
+  };
+  $('segRange').onchange = () => maybeAutoUpdate();
+
+  document.querySelectorAll('#segPresets .chip').forEach(b => {
+    b.onclick = () => {
+      state.segments = Number(b.dataset.seg);
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
+  // JPP
+  document.querySelectorAll('#jppModeTabs button').forEach(b => {
+    b.onclick = () => { state.jppMode = b.dataset.jmode; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
+  });
+  document.querySelectorAll('#jppVecTabs button').forEach(b => {
+    b.onclick = () => { state.jppVecAxis = b.dataset.vax; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
+  });
+  document.querySelectorAll('#jppFinTabs button').forEach(b => {
+    b.onclick = () => { state.jppFinishing = b.dataset.fin; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
+  });
+  document.querySelectorAll('#jppBordTabs button').forEach(b => {
+    b.onclick = () => { state.jppBorders = b.dataset.bord; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
+  });
+  $('jppSurfaceMode').onchange = () => { state.jppSurfaceMode = $('jppSurfaceMode').checked; sendJppOptions(); };
+  $('jppMakeGroup').onchange = () => { state.jppMakeGroup = $('jppMakeGroup').checked; sendJppOptions(); maybeAutoUpdate(); };
+
+  $('jppDistNum').oninput = () => {
+    const val = $('jppDistNum').valueAsNumber;
+    if (Number.isFinite(val)) {
+      state.jppDist = val;
+      $('jppDistRange').value = Math.min(Number($('jppDistRange').max), Math.max(Number($('jppDistRange').min), val));
+      sendPreview();
+    }
+  };
+  $('jppDistNum').onchange = () => maybeAutoUpdate();
+  $('jppDistNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
+
+  $('jppDistRange').oninput = () => {
+    const val = $('jppDistRange').valueAsNumber;
+    state.jppDist = val;
+    $('jppDistNum').value = fmt(val, state.unit);
+    sendPreview();
+  };
+  $('jppDistRange').onchange = () => maybeAutoUpdate();
+
+  document.querySelectorAll('#jppPresets .chip').forEach(b => {
+    b.onclick = () => {
+      state.jppDist = Number((Number(b.dataset.val) / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
+  // Vector 3D
+  $('btnPickFile').onclick = () => { if (window.sketchup) window.sketchup.pick_vector_file(); };
+  $('vecPageNum').onchange = () => {
+    const p = Math.max(1, Math.round($('vecPageNum').valueAsNumber || 1));
+    state.vecPage = p;
+    if (window.sketchup) window.sketchup.reload_vector_page(p, state.vecCurveSegs);
+  };
+  document.querySelectorAll('#vecModeTabs button').forEach(b => {
+    b.onclick = () => {
+      state.vecMode3d = b.dataset.vmode;
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+  $('btnVecOrigW').onclick = () => {
+    if (!state.vecOrigW) return;
+    state.vecWidth = state.vecOrigW;
+    syncState(state);
+    sendPreview();
+    maybeAutoUpdate();
+  };
+  $('vecWidthNum').oninput = () => {
+    const v = $('vecWidthNum').valueAsNumber;
+    if (Number.isFinite(v) && v > 0) { state.vecWidth = v; sendPreview(); }
+  };
+  $('vecWidthNum').onchange = () => maybeAutoUpdate();
+
+  $('vecExtNum').oninput = () => {
+    const v = $('vecExtNum').valueAsNumber;
+    if (Number.isFinite(v)) {
+      state.vecExtrude = v;
+      $('vecExtVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
+      $('vecExtRange').value = Math.min(Number($('vecExtRange').max), Math.max(Number($('vecExtRange').min), v));
+      sendPreview();
+    }
+  };
+  $('vecExtNum').onchange = () => maybeAutoUpdate();
+  $('vecExtRange').oninput = () => {
+    const v = $('vecExtRange').valueAsNumber;
+    state.vecExtrude = v;
+    $('vecExtNum').value = fmt(v, state.unit);
+    $('vecExtVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
+    sendPreview();
+  };
+  $('vecExtRange').onchange = () => maybeAutoUpdate();
+
+  $('vecStrokeNum').oninput = () => {
+    const v = $('vecStrokeNum').valueAsNumber;
+    if (Number.isFinite(v) && v > 0) {
+      state.vecStroke = v;
+      $('vecStrokeVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
+      $('vecStrokeRange').value = Math.min(Number($('vecStrokeRange').max), Math.max(Number($('vecStrokeRange').min), v));
+      sendPreview();
+    }
+  };
+  $('vecStrokeNum').onchange = () => maybeAutoUpdate();
+  $('vecStrokeRange').oninput = () => {
+    const v = $('vecStrokeRange').valueAsNumber;
+    state.vecStroke = v;
+    $('vecStrokeNum').value = fmt(v, state.unit);
+    $('vecStrokeVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
+    sendPreview();
+  };
+  $('vecStrokeRange').onchange = () => maybeAutoUpdate();
+
+  $('vecCurveSegNum').oninput = () => {
+    const v = Math.round($('vecCurveSegNum').valueAsNumber);
+    if (Number.isInteger(v) && v >= 3 && v <= 24) {
+      state.vecCurveSegs = v;
+      $('vecCurveSegRange').value = v;
+      $('vecSegLabel').textContent = v + ' seg';
+    }
+  };
+  $('vecCurveSegNum').onchange = () => {
+    if (window.sketchup && state.vecFileName) window.sketchup.reload_vector_page(state.vecPage, state.vecCurveSegs);
+    maybeAutoUpdate();
+  };
+  $('vecCurveSegRange').oninput = () => {
+    const v = Math.round($('vecCurveSegRange').valueAsNumber);
+    state.vecCurveSegs = v;
+    $('vecCurveSegNum').value = v;
+    $('vecSegLabel').textContent = v + ' seg';
+  };
+  $('vecCurveSegRange').onchange = () => {
+    if (window.sketchup && state.vecFileName) window.sketchup.reload_vector_page(state.vecPage, state.vecCurveSegs);
+    maybeAutoUpdate();
+  };
+
+  // Bend (TrueBend)
+  document.querySelectorAll('#bendPlaneTabs button').forEach(b => {
+    b.onclick = () => {
+      state.bendPlane = b.dataset.plane;
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+  $('bendAngleNum').oninput = () => {
+    const v = $('bendAngleNum').valueAsNumber;
+    if (Number.isFinite(v) && v >= -360 && v <= 360) {
+      state.bendAngle = v;
+      $('bendAngleRange').value = v;
+      $('bendAngleVal').textContent = v + '°';
+      sendPreview();
+    }
+  };
+  $('bendAngleNum').onchange = () => maybeAutoUpdate();
+  $('bendAngleNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
+
+  $('bendAngleRange').oninput = () => {
+    const v = $('bendAngleRange').valueAsNumber;
+    state.bendAngle = v;
+    $('bendAngleNum').value = v;
+    $('bendAngleVal').textContent = v + '°';
+    sendPreview();
+  };
+  $('bendAngleRange').onchange = () => maybeAutoUpdate();
+
+  document.querySelectorAll('#bendAnglePresets .chip').forEach(b => {
+    b.onclick = () => {
+      state.bendAngle = Number(b.dataset.ang);
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
+  $('bendSegNum').oninput = () => {
+    const v = Math.round($('bendSegNum').valueAsNumber);
+    if (Number.isInteger(v) && v >= 2 && v <= 48) {
+      state.bendSegments = v;
+      $('bendSegRange').value = v;
+      $('bendSegLabel').textContent = v + ' seg';
+      sendPreview();
+    }
+  };
+  $('bendSegNum').onchange = () => maybeAutoUpdate();
+
+  $('bendSegRange').oninput = () => {
+    const v = Math.round($('bendSegRange').valueAsNumber);
+    state.bendSegments = v;
+    $('bendSegNum').value = v;
+    $('bendSegLabel').textContent = v + ' seg';
+    sendPreview();
+  };
+  $('bendSegRange').onchange = () => maybeAutoUpdate();
+
+  // Auto-Updater UI
+  $('btnUpdateToggle').onclick = () => $('updatePanel').classList.toggle('hidden');
+  $('btnSaveUpdateUrl').onclick = () => {
+    const url = $('updateUrlInput').value.trim();
+    state.updateUrl = url;
+    $('updateStatusMsg').textContent = url ? 'Menyimpan & mengecek update...' : 'URL dikosongkan.';
+    if (window.sketchup) window.sketchup.save_update_url(url);
+  };
+  $('btnCheckUpdate').onclick = () => {
+    $('updateStatusMsg').textContent = 'Mengecek versi terbaru...';
+    if (window.sketchup) window.sketchup.check_update();
+  };
+  $('btnInstallUpdate').onclick = () => {
+    if (!pendingRbzUrl || !window.sketchup) return;
+    $('btnInstallUpdate').disabled = true;
+    $('btnInstallUpdate').textContent = 'Mengunduh...';
+    window.sketchup.install_update(pendingRbzUrl);
+  };
+
+  window.onUpdateInfo = function(info) {
+    if (!info) return;
+    if (info.current) state.appVersion = info.current;
+    if (typeof info.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
+      $('updateUrlInput').value = info.updateUrl;
+    }
+    const pill = $('btnUpdateToggle');
+    const banner = $('updateBanner');
+    const msgEl = $('updateStatusMsg');
+
+    if (info.status === 'available' && info.rbzUrl) {
+      pendingRbzUrl = info.rbzUrl;
+      pill.textContent = 'Update v' + info.latest;
+      pill.classList.add('has-update');
+      $('updateBannerTitle').textContent = `Versi v${info.latest} tersedia!`;
+      $('updateBannerNote').textContent = info.notes ? info.notes.split('\n')[0].slice(0, 65) : 'Klik Update untuk pasang otomatis.';
+      $('btnInstallUpdate').disabled = false;
+      $('btnInstallUpdate').textContent = 'Update';
+      banner.classList.remove('hidden');
+      msgEl.textContent = `Tersedia v${info.latest} (terpasang v${state.appVersion}).`;
+    } else if (info.status === 'up_to_date') {
+      pendingRbzUrl = null;
+      pill.textContent = 'v' + state.appVersion;
+      pill.classList.remove('has-update');
+      banner.classList.add('hidden');
+      msgEl.textContent = `Sudah versi terbaru (v${state.appVersion}).`;
+    } else if (info.status === 'unconfigured') {
+      pendingRbzUrl = null;
+      pill.textContent = 'v' + state.appVersion;
+      pill.classList.remove('has-update');
+      banner.classList.add('hidden');
+      msgEl.textContent = 'Tempel link GitHub / Google Drive lalu Simpan.';
+    } else if (info.status === 'error') {
+      pill.textContent = 'v' + state.appVersion;
+      msgEl.textContent = info.error || 'Gagal cek update.';
+    }
+  };
+
+  window.onUpdateInstallResult = function(ok, msg) {
+    $('btnInstallUpdate').disabled = false;
+    $('btnInstallUpdate').textContent = 'Update';
+    if (ok) {
+      pendingRbzUrl = null;
+      $('updateBanner').classList.add('hidden');
+      $('btnUpdateToggle').classList.remove('has-update');
+      $('updateStatusMsg').textContent = msg;
+      setStatus(msg, false);
+    } else {
+      $('updateStatusMsg').textContent = msg;
+      setStatus(msg, true);
+    }
+  };
+
+  $('btnApply').onclick = () => sendApply(false);
+  $('btnRestore').onclick = () => { if (window.sketchup) window.sketchup.restore(); };
+  $('btnClear').onclick = () => { if (window.sketchup) window.sketchup.clear(); };
+
+  drawPreviewSvg();
+  if (window.sketchup) window.sketchup.ready();
+</script>
+</body>
+</html>
