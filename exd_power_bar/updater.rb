@@ -1,6 +1,9 @@
 require 'sketchup.rb'
 require 'json'
 require 'tmpdir'
+require 'net/http'
+require 'uri'
+require 'openssl'
 
 module EXDPowerBar
   module Updater
@@ -29,8 +32,9 @@ module EXDPowerBar
     def normalize_url(raw_url)
       u = raw_url.to_s.strip
       return '' if u.empty?
+      return u if u.include?('/releases/download/')
 
-      if u =~ %r{\Ahttps?://github\.com/([^/]+)/([^/]+?)(?:\.git|/releases.*)?/?\z}
+      if u =~ %r{\Ahttps?://github\.com/([^/]+)/([^/]+?)(?:\.git|/releases(?:/latest)?)?/?\z}
         return "https://api.github.com/repos/#{Regexp.last_match(1)}/#{Regexp.last_match(2)}/releases/latest"
       end
 
@@ -148,35 +152,68 @@ module EXDPowerBar
       end
     end
 
+    def download_binary_file(url, dest_path, redirects_left = 8)
+      current_url = url.to_s
+      redirects_left.times do
+        uri = URI.parse(current_url)
+        req = Net::HTTP::Get.new(uri.request_uri)
+        req['User-Agent'] = 'EXDPowerBar-SketchUp'
+        req['Accept'] = '*/*'
+        req['Accept-Encoding'] = 'identity'
+
+        res = Net::HTTP.start(
+          uri.host,
+          uri.port,
+          use_ssl: (uri.scheme == 'https'),
+          open_timeout: 15,
+          read_timeout: 30
+        ) do |http|
+          http.request(req)
+        end
+
+        if res.is_a?(Net::HTTPRedirection)
+          loc = res['location']
+          raise 'Redirect tidak memiliki URL tujuan.' unless loc && !loc.empty?
+
+          current_url = URI.join(uri, loc).to_s
+          next
+        end
+
+        unless res.is_a?(Net::HTTPSuccess)
+          raise "HTTP #{res.code} saat mengunduh paket .rbz."
+        end
+
+        raw = res.body.to_s.b
+        File.binwrite(dest_path, raw)
+        if raw.bytesize > 100 && raw.getbyte(0) == 0x50 && raw.getbyte(1) == 0x4B
+          return dest_path
+        end
+
+        sample = raw.byteslice(0, 24).inspect
+        raise "Bukan .rbz valid (HTTP #{res.code}, #{raw.bytesize} bytes, head=#{sample})."
+      end
+
+      raise 'Terlalu banyak redirect saat mengunduh .rbz.'
+    end
+
     def download_and_install(rbz_url, &callback)
-      norm = normalize_url(rbz_url)
+      norm = rbz_url.to_s.strip
       if norm.empty?
         callback.call(false, 'Link file .rbz tidak valid.') if callback
         return
       end
 
-      http_get(norm) do |ok, body_or_err|
-        unless ok
-          callback.call(false, "Gagal mengunduh update: #{body_or_err}") if callback
-          next
-        end
-
-        bytes = body_or_err.to_s
-        # Check ZIP/RBZ magic header 'PK' (guards against Google Drive/GitHub HTML error pages)
-        unless bytes.bytesize > 100 && bytes.getbyte(0) == 0x50 && bytes.getbyte(1) == 0x4B
-          callback.call(false, 'File yang diunduh bukan paket .rbz valid (pastikan link publik/direct download).') if callback
-          next
-        end
-
+      UI.start_timer(0.05, false) do
         tmp_rbz = File.join(Dir.tmpdir, "EXD_Power_Bar_update_#{(Time.now.to_f * 1000).to_i}.rbz")
         begin
-          File.binwrite(tmp_rbz, bytes)
+          download_binary_file(norm, tmp_rbz)
           Sketchup.install_from_archive(tmp_rbz)
           EXDPowerBar.reload
           @cached_info = nil
-          callback.call(true, 'EXD Power Bar berhasil diperbarui! Tutup & buka kembali panel (atau restart jika ada ikon baru).') if callback
+          new_ver = current_version
+          callback.call(true, "EXD Power Bar berhasil diupdate ke v#{new_ver}! Tutup & buka kembali panel.") if callback
         rescue StandardError => err
-          callback.call(false, "Gagal memasang update: #{err.message}") if callback
+          callback.call(false, "Gagal update: #{err.message}") if callback
         ensure
           File.delete(tmp_rbz) if File.exist?(tmp_rbz) rescue nil
         end

@@ -15,7 +15,7 @@ module EXDPowerBar
     def initialize(initial_tab = 'round')
       @model = Sketchup.active_model
       @unit = detect_unit(@model)
-      @tab = %w[round bevel jpp vector bend].include?(initial_tab.to_s) ? initial_tab.to_s : 'round'
+      @tab = %w[round bevel jpp vector bend dim guides].include?(initial_tab.to_s) ? initial_tab.to_s : 'round'
 
       # Bend (TrueBend-style) state
       @bend_angle = 90.0
@@ -24,6 +24,23 @@ module EXDPowerBar
       @bend_target = nil
       @bend_plan = nil
       @bend_edit_id = nil
+
+      # Dimensi (Auto-Dimensioning) state
+      @dim_mode = 'total'
+      @dim_view = 'front'
+      @dim_step = (@unit == 'm' ? 0.01 : 1.0)
+      @dim_offset_inch = 150.0 * UNIT_TO_INCH['mm']
+      @dim_show_x = true
+      @dim_show_y = true
+      @dim_show_z = true
+      @dim_placement = 'bottom'
+      @dim_flip_side = false
+      @dim_show_suffix = false
+      @dim_targets = []
+      @dim_edges = []
+      @dim_plan = nil
+      @dim_edit_id = nil
+      @dim_edit_group = nil
 
       # Round / Bevel state
       @radius_inch = 10.0 * UNIT_TO_INCH['mm']
@@ -94,20 +111,56 @@ module EXDPowerBar
     end
 
     def activate
+      prev_model = @model
       @model = Sketchup.active_model
-      @unit = detect_unit(@model)
+      @tool_active = true
+      @unit = detect_unit(@model) unless dialog_open?
       @hover = nil
       @hint = nil
       @coalesce_key = nil
+      clear_targets if prev_model && prev_model != @model && dialog_open?
       load_from_selection
       open_dialog
       update_status_text
       @model.active_view.invalidate
     end
 
+    # Panel tetap terbuka (standby) saat user pindah ke Select Tool / tool lain.
+    # Panel hanya ditutup lewat tombol X pada jendela panel.
     def deactivate(view)
-      close_dialog_safely
+      @tool_active = false
+      @hover = nil
+      show_dialog_message('Panel standby — pilih objek dengan Select Tool, lalu klik tombol/tab di panel untuk melanjutkan.', false) if dialog_open?
       view.invalidate if view
+    end
+
+    def dialog_open?
+      !!(@dialog && @dialog.visible?)
+    rescue StandardError
+      false
+    end
+
+    def tool_active?
+      !!@tool_active
+    end
+
+    # Dipanggil sebelum setiap aksi dari panel: aktifkan kembali EXD Tool
+    # (dan baca ulang selection yang dibuat dengan Select Tool).
+    def ensure_tool_active
+      return if @tool_active
+
+      model = Sketchup.active_model
+      return unless model
+
+      model.select_tool(self)
+    end
+
+    def add_cb(dialog, name, &blk)
+      passive = %w[ready install_update one_click_update].include?(name)
+      dialog.add_action_callback(name) do |ctx, *args|
+        ensure_tool_active unless passive
+        blk.call(ctx, *args)
+      end
     end
 
     def resume(view)
@@ -129,82 +182,101 @@ module EXDPowerBar
       active = @model.active_entities
       return if sel.empty?
 
-      # 1. Existing Vector 3D group?
-      sel.each do |ent|
-        next unless ent.valid? && active.include?(ent)
+      # Scope modular edit detection to the active tab so objects made by JPP / Vector / Round / Bevel
+      # can still be freely processed by other tabs (e.g. Bevel or Round on a JPP object, or Bend on a Vector 3D group).
+      if @tab == 'vector'
+        sel.each do |ent|
+          next unless ent.valid? && active.include?(ent)
 
-        hit = VectorGeometry.find_vector_at(ent)
-        if hit
-          @tab = 'vector'
-          enter_vector_edit(hit[:vec_id], hit[:group])
-          return
+          hit = VectorGeometry.find_vector_at(ent)
+          if hit
+            enter_vector_edit(hit[:vec_id], hit[:group])
+            return
+          end
         end
+        return
       end
 
-      # 1b. Existing Bend Group/Component?
-      sel.each do |ent|
-        next unless ent.valid? && active.include?(ent)
+      return if @tab == 'guides'
 
-        hit = BendGeometry.find_bend_at(ent)
-        if hit
-          @tab = 'bend'
-          enter_bend_edit(hit[:bend_id], hit[:entity])
-          return
+      if @tab == 'dim'
+        sel.each do |ent|
+          next unless ent.valid? && active.include?(ent)
+
+          hit = DimGeometry.find_dim_at(ent)
+          if hit
+            enter_dim_edit(hit[:dim_id], hit[:group])
+            return
+          end
         end
-      end
 
-      # 2. Existing Round curve?
-      r_ids = sel.map do |ent|
-        next nil unless ent.valid? && active.include?(ent)
-
-        hit = RoundGeometry.find_curve_at(ent)
-        hit ? hit[:curve_id] : nil
-      end.compact.uniq
-      unless r_ids.empty?
-        @tab = 'round'
-        enter_round_edit(r_ids)
+        valid_sel = sel.select { |e| e.valid? && active.include?(e) }
+        if !valid_sel.empty?
+          if valid_sel.all? { |e| e.is_a?(Sketchup::Edge) }
+            @dim_mode = 'edges'
+            set_dim_edges(valid_sel)
+          else
+            set_dim_bounds(valid_sel)
+          end
+        end
         return
       end
 
-      # 3. Existing Bevel?
-      b_ids = sel.map do |ent|
-        next nil unless ent.valid? && active.include?(ent)
-
-        hit = BevelGeometry.find_bevel_at(ent)
-        hit ? hit[:bevel_id] : nil
-      end.compact.uniq
-      unless b_ids.empty?
-        @tab = 'bevel'
-        enter_bevel_edit(b_ids)
-        return
-      end
-
-      # 4. Existing JPP?
-      j_ids = sel.map do |ent|
-        next nil unless ent.valid? && active.include?(ent)
-
-        hit = JppGeometry.find_jpp_at(ent)
-        hit ? hit[:jpp_id] : nil
-      end.compact.uniq
-      unless j_ids.empty?
-        @tab = 'jpp'
-        enter_jpp_edit(j_ids)
-        return
-      end
-
-      # 4b. Bend target Group/Component?
       if @tab == 'bend'
+        sel.each do |ent|
+          next unless ent.valid? && active.include?(ent)
+
+          hit = BendGeometry.find_bend_at(ent)
+          if hit
+            enter_bend_edit(hit[:bend_id], hit[:entity])
+            return
+          end
+        end
+
         container = sel.find do |ent|
           ent.valid? && active.include?(ent) &&
             (ent.is_a?(Sketchup::Group) || ent.is_a?(Sketchup::ComponentInstance))
         end
-        if container
-          set_bend_target(container)
+        set_bend_target(container) if container
+        return
+      end
+
+      if @tab == 'round'
+        r_ids = sel.map do |ent|
+          next nil unless ent.valid? && active.include?(ent)
+
+          hit = RoundGeometry.find_curve_at(ent)
+          hit ? hit[:curve_id] : nil
+        end.compact.uniq
+        unless r_ids.empty?
+          enter_round_edit(r_ids)
+          return
+        end
+      elsif @tab == 'bevel'
+        b_ids = sel.map do |ent|
+          next nil unless ent.valid? && active.include?(ent)
+
+          hit = BevelGeometry.find_bevel_at(ent)
+          hit ? hit[:bevel_id] : nil
+        end.compact.uniq
+        unless b_ids.empty?
+          enter_bevel_edit(b_ids)
+          return
+        end
+      elsif @tab == 'jpp'
+        j_ids = sel.map do |ent|
+          next nil unless ent.valid? && active.include?(ent)
+
+          hit = JppGeometry.find_jpp_at(ent)
+          hit ? hit[:jpp_id] : nil
+        end.compact.uniq
+        unless j_ids.empty?
+          enter_jpp_edit(j_ids)
           return
         end
       end
 
-      # 5. Raw Edges or Faces selected
+      # Raw Edges or Faces selected (works even on geometry previously created by JPP / Round / Bevel)
       edges = sel.grep(Sketchup::Edge).select { |ed| ed.valid? && active.include?(ed) }
       faces = sel.grep(Sketchup::Face).select { |f| f.valid? && active.include?(f) }
 
@@ -268,7 +340,7 @@ module EXDPowerBar
     end
 
     def switch_tab(new_tab)
-      new_tab = %w[round bevel jpp vector bend].include?(new_tab.to_s) ? new_tab.to_s : 'round'
+      new_tab = %w[round bevel jpp vector bend dim guides].include?(new_tab.to_s) ? new_tab.to_s : 'round'
       return if new_tab == @tab
 
       carry_edges = if @mode == :create
@@ -328,6 +400,22 @@ module EXDPowerBar
         else
           sync_dialog
         end
+      elsif @tab == 'dim'
+        active = @model.active_entities
+        valid_sel = @model.selection.select { |e| e.valid? && active.include?(e) }
+        if !valid_sel.empty?
+          hit = valid_sel.map { |e| DimGeometry.find_dim_at(e) }.compact.first
+          if hit
+            enter_dim_edit(hit[:dim_id], hit[:group])
+          elsif valid_sel.all? { |e| e.is_a?(Sketchup::Edge) }
+            @dim_mode = 'edges'
+            set_dim_edges(valid_sel)
+          else
+            set_dim_bounds(valid_sel)
+          end
+        else
+          sync_dialog
+        end
       else
         sync_dialog
       end
@@ -351,6 +439,11 @@ module EXDPowerBar
       @bend_target = nil
       @bend_plan = nil
       @bend_edit_id = nil
+      @dim_targets = []
+      @dim_edges = []
+      @dim_plan = nil
+      @dim_edit_id = nil
+      @dim_edit_group = nil
     end
 
     def enter_round_create(targets, auto_radius: false)
@@ -550,6 +643,82 @@ module EXDPowerBar
       update_status_text
     end
 
+    def set_dim_bounds(ents)
+      valid = ents.uniq.select(&:valid?)
+      if valid.empty?
+        clear_targets
+        return
+      end
+
+      plan = DimGeometry.analyze_bounds_entities(valid)
+      if plan
+        reset_all_targets
+        @tab = 'dim'
+        @mode = :create
+        @dim_targets = valid
+        @dim_plan = plan
+        @coalesce_key = nil
+        @hint = nil
+      else
+        @hint = 'Objek tidak memiliki ukuran bounding box yang valid.'
+      end
+
+      sync_dialog
+      update_status_text
+    end
+
+    def set_dim_edges(edges)
+      valid = edges.grep(Sketchup::Edge).uniq.select(&:valid?)
+      if valid.empty?
+        clear_targets
+        return
+      end
+
+      plan = DimGeometry.analyze_edges(valid)
+      if plan
+        reset_all_targets
+        @tab = 'dim'
+        @mode = :create
+        @dim_edges = valid
+        @dim_plan = plan
+        @coalesce_key = nil
+        @hint = nil
+      else
+        @hint = 'Pilih minimal 1 garis edge yang valid.'
+      end
+
+      sync_dialog
+      update_status_text
+    end
+
+    def enter_dim_edit(dim_id, group)
+      reset_all_targets
+      @tab = 'dim'
+      @mode = :edit
+      @dim_edit_id = dim_id
+      @dim_edit_group = group
+      @hint = nil
+
+      rec = DimGeometry.fetch_record(@model.active_entities.parent, dim_id)
+      if rec
+        @dim_offset_inch = rec['offset'].to_f if rec['offset'].to_f > 0
+        @dim_show_x = rec.key?('show_x') ? !!rec['show_x'] : true
+        @dim_show_y = rec.key?('show_y') ? !!rec['show_y'] : true
+        @dim_show_z = rec.key?('show_z') ? !!rec['show_z'] : true
+        @dim_placement = rec['placement'].to_s == 'top' ? 'top' : 'bottom'
+        @dim_mode = %w[total chain edges].include?(rec['dim_mode'].to_s) ? rec['dim_mode'].to_s : 'total'
+        @dim_view = %w[front side top 3d].include?(rec['dim_view'].to_s) ? rec['dim_view'].to_s : 'front'
+        @dim_flip_side = !!rec['flip_side']
+        @dim_show_suffix = rec.key?('show_suffix') ? !!rec['show_suffix'] : false
+        @unit = rec['unit'].to_s if UNIT_TO_INCH.key?(rec['unit'].to_s)
+        @dim_step = rec['dim_step'].to_f > 0 ? rec['dim_step'].to_f : (@unit == 'm' ? 0.01 : 1.0)
+        @dim_plan = DimGeometry.plan_from_record(rec)
+      end
+
+      sync_dialog
+      update_status_text
+    end
+
     def pick_vector_file
       filter = 'Semua Format (*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp)|*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp|Gambar (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Vektor (*.svg;*.pdf;*.ai)|*.svg;*.pdf;*.ai|Semua File (*.*)|*.*||'
       path = UI.openpanel('Pilih File Vektor / Gambar (SVG / PDF / AI / PNG / JPG)', '', filter)
@@ -637,18 +806,42 @@ module EXDPowerBar
 
       best = ph.best_picked
       if (best.is_a?(Sketchup::Group) || best.is_a?(Sketchup::ComponentInstance)) && best.valid? && active.include?(best)
-        if best.is_a?(Sketchup::Group)
+        if @tab == 'vector' && best.is_a?(Sketchup::Group)
           ex_vec = VectorGeometry.find_vector_at(best)
           return { type: :vector_edit, vec_id: ex_vec[:vec_id], group: best } if ex_vec
-
+        elsif @tab == 'jpp' && best.is_a?(Sketchup::Group)
           ex_jpp = JppGeometry.find_jpp_at(best)
           return { type: :jpp_edit, jpp_id: ex_jpp[:jpp_id] } if ex_jpp
+        elsif @tab == 'bend'
+          ex_bend = BendGeometry.find_bend_at(best)
+          return { type: :bend_edit, bend_id: ex_bend[:bend_id], entity: best } if ex_bend
+
+          return { type: :bend_target, entity: best }
+        end
+      end
+
+      return nil if @tab == 'guides'
+
+      if @tab == 'dim'
+        if (best.is_a?(Sketchup::Group) || best.is_a?(Sketchup::Dimension)) && best.valid? && active.include?(best)
+          ex_dim = DimGeometry.find_dim_at(best)
+          return { type: :dim_edit, dim_id: ex_dim[:dim_id], group: ex_dim[:group] } if ex_dim
         end
 
-        ex_bend = BendGeometry.find_bend_at(best)
-        return { type: :bend_edit, bend_id: ex_bend[:bend_id], entity: best } if ex_bend
-
-        return { type: :bend_target, entity: best } if @tab == 'bend'
+        if @dim_mode == 'edges'
+          ed = ph.picked_edge
+          if ed && ed.valid?
+            return { type: :outside } unless active.include?(ed)
+            return { type: :dim_edge, edge: ed }
+          end
+          return nil
+        else
+          if best && best.valid?
+            return { type: :outside } unless active.include?(best)
+            return { type: :dim_obj, entity: best }
+          end
+          return nil
+        end
       end
 
       if @tab == 'bend'
@@ -683,13 +876,10 @@ module EXDPowerBar
       if edge && edge.valid?
         return { type: :outside } unless active.include?(edge)
 
-        ex_round = RoundGeometry.find_curve_at(edge)
-        return { type: :round_edit, curve_id: ex_round[:curve_id] } if ex_round
-
-        ex_bevel = BevelGeometry.find_bevel_at(edge)
-        return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
-
         if @tab == 'round'
+          ex_round = RoundGeometry.find_curve_at(edge)
+          return { type: :round_edit, curve_id: ex_round[:curve_id] } if ex_round
+
           info_3d = RoundGeometry.analyze_edge_3d(edge)
           return { type: :round_target, info: info_3d } if info_3d
 
@@ -703,6 +893,9 @@ module EXDPowerBar
           end
           return { type: :invalid }
         else
+          ex_bevel = BevelGeometry.find_bevel_at(edge)
+          return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
+
           return { type: :invalid } if BevelGeometry.flat_edge?(edge)
 
           edges = if force_loop || @pick_mode == 'loop'
@@ -720,16 +913,13 @@ module EXDPowerBar
       if face && face.valid?
         return { type: :outside } unless active.include?(face)
 
-        ex_round = RoundGeometry.find_curve_at(face)
-        return { type: :round_edit, curve_id: ex_round[:curve_id] } if ex_round
+        if @tab == 'round'
+          ex_round = RoundGeometry.find_curve_at(face)
+          return { type: :round_edit, curve_id: ex_round[:curve_id] } if ex_round
+        elsif @tab == 'bevel'
+          ex_bevel = BevelGeometry.find_bevel_at(face)
+          return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
 
-        ex_bevel = BevelGeometry.find_bevel_at(face)
-        return { type: :bevel_edit, bevel_id: ex_bevel[:bevel_id] } if ex_bevel
-
-        ex_jpp = JppGeometry.find_jpp_at(face)
-        return { type: :jpp_edit, jpp_id: ex_jpp[:jpp_id] } if ex_jpp
-
-        if @tab == 'bevel'
           edges = face.outer_loop.edges.select { |ed| ed.valid? && !BevelGeometry.flat_edge?(ed) }
           return { type: :bevel_edges, edges: edges } unless edges.empty?
         end
@@ -745,7 +935,7 @@ module EXDPowerBar
 
       if picked
         case picked[:type]
-        when :round_target, :round_edit, :bevel_edges, :bevel_edit, :jpp_faces, :jpp_edit, :vector_edit, :bend_target, :bend_edit
+        when :round_target, :round_edit, :bevel_edges, :bevel_edit, :jpp_faces, :jpp_edit, :vector_edit, :bend_target, :bend_edit, :dim_obj, :dim_edge, :dim_edit
           new_hover = picked
         when :outside
           new_hint = 'Buka grup/komponen (double-click) untuk mengedit geometri di dalamnya.'
@@ -782,6 +972,25 @@ module EXDPowerBar
       shift_held = (flags & COPY_MODIFIER_MASK) != 0
 
       case picked[:type]
+      when :dim_edit
+        @coalesce_key = nil
+        enter_dim_edit(picked[:dim_id], picked[:group])
+      when :dim_obj
+        ent = picked[:entity]
+        if shift_held && @tab == 'dim' && @mode == :create && @dim_plan && @dim_plan[:kind] == :bounds
+          list = @dim_targets.include?(ent) ? (@dim_targets - [ent]) : (@dim_targets + [ent])
+          list.empty? ? clear_targets : set_dim_bounds(list)
+        else
+          set_dim_bounds([ent])
+        end
+      when :dim_edge
+        ed = picked[:edge]
+        if shift_held && @tab == 'dim' && @mode == :create && @dim_plan && @dim_plan[:kind] == :edges
+          list = @dim_edges.include?(ed) ? (@dim_edges - [ed]) : (@dim_edges + [ed])
+          list.empty? ? clear_targets : set_dim_edges(list)
+        else
+          set_dim_edges([ed])
+        end
       when :bend_edit
         @coalesce_key = nil
         enter_bend_edit(picked[:bend_id], picked[:entity])
@@ -884,6 +1093,8 @@ module EXDPowerBar
           execute_vector_apply(false)
         elsif @tab == 'bend'
           execute_bend_apply(false)
+      elsif @tab == 'dim'
+          execute_dim_apply(false)
         else
           execute_apply(@radius_inch, @segments, @style, false)
         end
@@ -896,6 +1107,18 @@ module EXDPowerBar
     def onUserText(text, view)
       raw = text.strip
       return if raw.empty?
+
+      if @tab == 'dim'
+        len = Sketchup.parse_length(raw)
+        if len && len.to_f > 0.1
+          @dim_offset_inch = len.to_f
+          sync_dialog
+          view.invalidate
+        else
+          Sketchup.status_text = 'Masukkan jarak offset dimensi valid (mis. 15cm, 200mm).'
+        end
+        return
+      end
 
       if @tab == 'bend'
         if raw =~ /\A(\d+)\s*s\z/i
@@ -981,6 +1204,18 @@ module EXDPowerBar
         o = @vec_origin
         bb.add(o.transform(tr), o.offset([@vec_width_inch, h_in, @vec_extrude_inch]).transform(tr))
       end
+      if @tab == 'dim' && @dim_plan
+        specs = DimGeometry.build_dim_specs(
+          @dim_plan, @dim_offset_inch,
+          show_x: @dim_show_x, show_y: @dim_show_y, show_z: @dim_show_z,
+          placement: @dim_placement, dim_mode: @dim_mode, dim_view: @dim_view,
+          flip_side: @dim_flip_side, show_suffix: @dim_show_suffix
+        )
+        specs.each do |sp|
+          bb.add(sp[:p0].transform(tr), sp[:p1].transform(tr), sp[:p0].offset(sp[:offset]).transform(tr), sp[:p1].offset(sp[:offset]).transform(tr))
+        end
+      end
+
       if @tab == 'bend' && @bend_target && @bend_target.valid?
         bb_ent = @bend_target.bounds
         (0..7).each { |i| bb.add(bb_ent.corner(i).transform(tr)) }
@@ -1009,6 +1244,16 @@ module EXDPowerBar
           draw_group_box(view, @hover[:group], tr, Sketchup::Color.new(250, 204, 21, 220), 3)
         when :bend_target, :bend_edit
           draw_group_box(view, @hover[:entity], tr, Sketchup::Color.new(250, 204, 21, 220), 3)
+        when :dim_obj
+          if @hover[:entity].is_a?(Sketchup::Face)
+            draw_faces_tint(view, [@hover[:entity]], tr, Sketchup::Color.new(250, 204, 21, 70), Sketchup::Color.new(250, 204, 21, 230))
+          else
+            draw_group_box(view, @hover[:entity], tr, Sketchup::Color.new(250, 204, 21, 220), 3)
+          end
+        when :dim_edge
+          draw_edges(view, [@hover[:edge]], tr, Sketchup::Color.new(250, 204, 21, 230), 4)
+        when :dim_edit
+          draw_group_box(view, @hover[:group], tr, Sketchup::Color.new(250, 204, 21, 220), 3)
         end
       end
 
@@ -1042,6 +1287,14 @@ module EXDPowerBar
         elsif @mode == :edit && @bend_target && @bend_target.valid?
           draw_group_box(view, @bend_target, tr, Sketchup::Color.new(52, 211, 153, 240), 3)
         end
+      elsif @tab == 'dim'
+        if @mode == :create && @dim_plan
+          draw_dim_preview(view, tr)
+        elsif @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
+          draw_group_box(view, @dim_edit_group, tr, Sketchup::Color.new(52, 211, 153, 240), 3)
+        end
+      elsif @tab == 'guides'
+        CompositionGuides.draw_guides(view) unless CompositionGuides.overlay_active?
       else
         if @mode == :create && @vec_parsed
           draw_vector_preview(view, tr)
@@ -1049,6 +1302,53 @@ module EXDPowerBar
           draw_group_box(view, @vec_edit_group, tr, Sketchup::Color.new(52, 211, 153, 240), 3)
         end
       end
+      CompositionGuides.draw_guides(view) if @tab != 'guides' && !CompositionGuides.overlay_active?
+    end
+
+    def draw_dim_preview(view, tr)
+      return unless @dim_plan
+
+      specs = DimGeometry.build_dim_specs(
+        @dim_plan, @dim_offset_inch,
+        show_x: @dim_show_x, show_y: @dim_show_y, show_z: @dim_show_z,
+        placement: @dim_placement, dim_mode: @dim_mode, dim_view: @dim_view,
+        flip_side: @dim_flip_side, show_suffix: @dim_show_suffix
+      )
+      return if specs.empty?
+
+      ext_lines = []
+      dim_lines = []
+      labels = []
+
+      specs.each do |sp|
+        p0 = sp[:p0].transform(tr)
+        p1 = sp[:p1].transform(tr)
+        q0 = sp[:p0].offset(sp[:offset]).transform(tr)
+        q1 = sp[:p1].offset(sp[:offset]).transform(tr)
+        ext_lines.push(p0, q0, p1, q1)
+        dim_lines.push(q0, q1)
+
+        mid = Geom::Point3d.linear_combination(0.5, q0, 0.5, q1)
+        lbl = DimGeometry.format_dim_label(sp[:length], @unit, sp[:suffix], @dim_step)
+        labels << [mid, lbl]
+      end
+
+      view.drawing_color = Sketchup::Color.new(148, 163, 184, 180)
+      view.line_width = 1
+      view.line_stipple = '-'
+      view.draw(GL_LINES, ext_lines) unless ext_lines.empty?
+
+      view.drawing_color = Sketchup::Color.new(56, 189, 248, 255)
+      view.line_width = 2
+      view.line_stipple = ''
+      view.draw(GL_LINES, dim_lines) unless dim_lines.empty?
+
+      labels.each do |pt, txt|
+        scr = view.screen_coords(pt)
+        view.draw_text(Geom::Point3d.new(scr.x + 6, scr.y - 8, 0), txt, color: Sketchup::Color.new(224, 242, 254))
+      end
+    rescue StandardError
+      nil
     end
 
     def draw_bend_preview(view, tr)
@@ -1485,6 +1785,9 @@ module EXDPowerBar
       elsif @tab == 'bend'
         Sketchup.vcb_label = 'Sudut Bend'
         Sketchup.vcb_value = "#{@bend_angle.round(1).to_s.sub(/\.0\z/, '')}°"
+      elsif @tab == 'dim'
+        Sketchup.vcb_label = 'Offset Dimensi'
+        Sketchup.vcb_value = "#{format_val(@dim_offset_inch)} #{@unit}"
       else
         Sketchup.vcb_label = @tab == 'bevel' ? 'Offset/Radius' : 'Radius'
         Sketchup.vcb_value = "#{format_val(@radius_inch)} #{@unit}"
@@ -1499,10 +1802,16 @@ module EXDPowerBar
           Sketchup.status_text = 'Tab Vector 3D: Klik model untuk atur titik letak, atur ukuran/ketebalan di panel lalu Terapkan.'
         elsif @tab == 'bend'
           Sketchup.status_text = 'Tab Bend: Atur sumbu, sudut (-360..360°), dan segmen di panel lalu Terapkan Bend.'
+      elsif @tab == 'dim'
+          Sketchup.status_text = 'Tab Dimensi: Atur mode, sumbu W/D/H, dan offset lalu klik Pasang Dimensi (Shift+Klik = tambah).'
         else
           cnt = @tab == 'bevel' ? @bevel_edges.size : (@tab == 'jpp' ? @jpp_faces.size : @round_targets.size)
           Sketchup.status_text = "EXD Power Bar [#{@tab.upcase}]: #{cnt} target dipilih. Atur nilai lalu Enter/Terapkan."
         end
+      elsif @tab == 'guides'
+        Sketchup.status_text = 'Tab Guides: Aktifkan grid komposisi & rasio kamera (tetap tampil saat Orbit/Pan di SU 2023+).'
+      elsif @tab == 'dim'
+        Sketchup.status_text = 'Tab Dimensi: Klik Group/Component/Face (atau Edge pada mode Per Edge) untuk info & dimensi otomatis.'
       elsif @tab == 'bend'
         Sketchup.status_text = 'Tab Bend (TrueBend): Klik Group atau Component yang ingin dibengkokkan secara modular.'
       elsif @tab == 'vector'
@@ -1517,6 +1826,12 @@ module EXDPowerBar
     end
 
     def open_dialog
+      if dialog_open?
+        @dialog.bring_to_front if @dialog.respond_to?(:bring_to_front)
+        sync_dialog if @dialog_ready
+        return
+      end
+
       close_dialog_safely
       dialog = UI::HtmlDialog.new(
         dialog_title: 'EXD Power Bar',
@@ -1533,16 +1848,16 @@ module EXDPowerBar
       @dialog_ready = false
       dialog.set_file(File.join(__dir__, 'dialog.html'))
 
-      dialog.add_action_callback('ready') do |_ctx|
+      add_cb(dialog, 'ready') do |_ctx|
         @dialog_ready = true
         sync_dialog
         Updater.check_for_update { |res| send_update_info(res) }
       end
 
-      dialog.add_action_callback('set_tab') { |_ctx, tab_val| switch_tab(tab_val) }
-      dialog.add_action_callback('set_pick_mode') { |_ctx, pm| @pick_mode = pm.to_s == 'edge' ? 'edge' : 'loop' }
+      add_cb(dialog, 'set_tab') { |_ctx, tab_val| switch_tab(tab_val) }
+      add_cb(dialog, 'set_pick_mode') { |_ctx, pm| @pick_mode = pm.to_s == 'edge' ? 'edge' : 'loop' }
 
-      dialog.add_action_callback('preview_bend') do |_ctx, ang_val, seg_val, plane_val|
+      add_cb(dialog, 'preview_bend') do |_ctx, ang_val, seg_val, plane_val|
         @bend_angle = ang_val.to_f.clamp(-360.0, 360.0) if ang_val.is_a?(Numeric)
         @bend_segments = seg_val.to_i.clamp(2, 48) if seg_val.is_a?(Numeric)
         @bend_plane = plane_val.to_s if %w[xy xz yx yz].include?(plane_val.to_s)
@@ -1550,14 +1865,79 @@ module EXDPowerBar
         @model.active_view.invalidate
       end
 
-      dialog.add_action_callback('apply_bend') do |_ctx, ang_val, seg_val, plane_val, coalesce|
+      add_cb(dialog, 'apply_bend') do |_ctx, ang_val, seg_val, plane_val, coalesce|
         @bend_angle = ang_val.to_f.clamp(-360.0, 360.0) if ang_val.is_a?(Numeric)
         @bend_segments = seg_val.to_i.clamp(2, 48) if seg_val.is_a?(Numeric)
         @bend_plane = plane_val.to_s if %w[xy xz yx yz].include?(plane_val.to_s)
         execute_bend_apply(!!coalesce)
       end
 
-      dialog.add_action_callback('install_update') do |_ctx, rbz_url|
+      add_cb(dialog, 'set_dim_view') do |_ctx, view_val|
+        @dim_view = view_val.to_s if %w[front side top 3d].include?(view_val.to_s)
+        DimGeometry.set_parallel_view(@dim_view, @dim_targets, @dim_edit_group)
+        if @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
+          execute_dim_apply(true)
+        else
+          sync_dialog
+          @model.active_view.invalidate
+        end
+      end
+
+      add_cb(dialog, 'preview_dim') do |_ctx, mode_val, view_val, off_val, sx, sy, sz, plc, flip, suf, unit_val, step_val|
+        @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
+        prev_mode = @dim_mode
+        @dim_mode = mode_val.to_s if %w[total chain edges].include?(mode_val.to_s)
+        @dim_view = view_val.to_s if %w[front side top 3d].include?(view_val.to_s)
+        @dim_step = step_val.to_f if step_val.is_a?(Numeric) && step_val > 0
+        @dim_offset_inch = to_inch(off_val, @unit) if off_val.is_a?(Numeric) && off_val > 0
+        @dim_show_x = !!sx
+        @dim_show_y = !!sy
+        @dim_show_z = !!sz
+        @dim_placement = plc.to_s == 'top' ? 'top' : 'bottom'
+        @dim_flip_side = !!flip
+        @dim_show_suffix = !!suf
+        if @mode == :create && ((prev_mode == 'edges') != (@dim_mode == 'edges'))
+          clear_targets
+        else
+          sync_dialog
+          update_status_text
+          @model.active_view.invalidate
+        end
+      end
+
+      add_cb(dialog, 'update_guides') do |_ctx, json_str|
+        opts = JSON.parse(json_str.to_s) rescue {}
+        CompositionGuides.update_state(opts)
+        sync_dialog
+      end
+
+      add_cb(dialog, 'reset_guides') do |_ctx|
+        CompositionGuides.reset_all
+        sync_dialog
+        show_dialog_message('Semua panduan komposisi & rasio kamera dimatikan.', false)
+      end
+
+      add_cb(dialog, 'add_guides_scene') do |_ctx|
+        name = CompositionGuides.add_named_scene
+        show_dialog_message("Scene \"#{name}\" berhasil disimpan!", false) if name
+      end
+
+      add_cb(dialog, 'apply_dim') do |_ctx, mode_val, view_val, off_val, sx, sy, sz, plc, flip, suf, unit_val, step_val, coalesce|
+        @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
+        @dim_mode = mode_val.to_s if %w[total chain edges].include?(mode_val.to_s)
+        @dim_view = view_val.to_s if %w[front side top 3d].include?(view_val.to_s)
+        @dim_step = step_val.to_f if step_val.is_a?(Numeric) && step_val > 0
+        @dim_offset_inch = to_inch(off_val, @unit) if off_val.is_a?(Numeric) && off_val > 0
+        @dim_show_x = !!sx
+        @dim_show_y = !!sy
+        @dim_show_z = !!sz
+        @dim_placement = plc.to_s == 'top' ? 'top' : 'bottom'
+        @dim_flip_side = !!flip
+        @dim_show_suffix = !!suf
+        execute_dim_apply(!!coalesce)
+      end
+
+      add_cb(dialog, 'install_update') do |_ctx, rbz_url|
         Updater.download_and_install(rbz_url.to_s) do |ok, msg|
           if @dialog && @dialog_ready
             @dialog.execute_script("onUpdateInstallResult(#{ok ? 'true' : 'false'}, #{msg.to_json})")
@@ -1565,7 +1945,7 @@ module EXDPowerBar
         end
       end
 
-      dialog.add_action_callback('one_click_update') do |_ctx|
+      add_cb(dialog, 'one_click_update') do |_ctx|
         Updater.one_click_update do |res|
           if @dialog && @dialog_ready
             payload = {
@@ -1580,7 +1960,7 @@ module EXDPowerBar
         end
       end
 
-      dialog.add_action_callback('set_jpp_options') do |_ctx, jmode, fin, bord, vax, mgrp, surf|
+      add_cb(dialog, 'set_jpp_options') do |_ctx, jmode, fin, bord, vax, mgrp, surf|
         @jpp_mode = jmode.to_s if %w[joint vector normal follow].include?(jmode.to_s)
         @jpp_finishing = fin.to_s if %w[thicken offset].include?(fin.to_s)
         @jpp_borders = bord.to_s if %w[contour grid none].include?(bord.to_s)
@@ -1590,16 +1970,16 @@ module EXDPowerBar
         @model.active_view.invalidate
       end
 
-      dialog.add_action_callback('pick_vector_file') { |_ctx| pick_vector_file }
-      dialog.add_action_callback('drop_vector_file') { |_ctx, fname, data_url| handle_dropped_vector_file(fname, data_url) }
+      add_cb(dialog, 'pick_vector_file') { |_ctx| pick_vector_file }
+      add_cb(dialog, 'drop_vector_file') { |_ctx, fname, data_url| handle_dropped_vector_file(fname, data_url) }
 
-      dialog.add_action_callback('reload_vector_page') do |_ctx, page_val, csegs_val|
+      add_cb(dialog, 'reload_vector_page') do |_ctx, page_val, csegs_val|
         next unless @vec_path && File.exist?(@vec_path)
 
         load_vector_from_path(@vec_path, page_val.to_i, csegs_val.to_i.clamp(3, 24), reset_width: false)
       end
 
-      dialog.add_action_callback('reload_raster_options') do |_ctx, thr_val, inv_val, csegs_val|
+      add_cb(dialog, 'reload_raster_options') do |_ctx, thr_val, inv_val, csegs_val|
         next unless @vec_path && File.exist?(@vec_path)
 
         thr = thr_val.to_i.clamp(5, 250)
@@ -1608,7 +1988,7 @@ module EXDPowerBar
         load_vector_from_path(@vec_path, @vec_page, segs, reset_width: false, threshold: thr, invert: inv)
       end
 
-      dialog.add_action_callback('preview_vector') do |_ctx, width_val, ext_val, stroke_val, mode3d, csegs, unit_val|
+      add_cb(dialog, 'preview_vector') do |_ctx, width_val, ext_val, stroke_val, mode3d, csegs, unit_val|
         @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
         @vec_width_inch = to_inch(width_val, @unit) if width_val.is_a?(Numeric) && width_val > 0
         @vec_extrude_inch = to_inch(ext_val, @unit) if ext_val.is_a?(Numeric)
@@ -1619,7 +1999,7 @@ module EXDPowerBar
         @model.active_view.invalidate
       end
 
-      dialog.add_action_callback('apply_vector') do |_ctx, width_val, ext_val, stroke_val, mode3d, csegs, unit_val, coalesce|
+      add_cb(dialog, 'apply_vector') do |_ctx, width_val, ext_val, stroke_val, mode3d, csegs, unit_val, coalesce|
         @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
         @vec_width_inch = to_inch(width_val, @unit) if width_val.is_a?(Numeric) && width_val > 0
         @vec_extrude_inch = to_inch(ext_val, @unit) if ext_val.is_a?(Numeric)
@@ -1633,7 +2013,7 @@ module EXDPowerBar
         execute_vector_apply(!!coalesce)
       end
 
-      dialog.add_action_callback('preview') do |_ctx, val, seg_val, style_val, unit_val|
+      add_cb(dialog, 'preview') do |_ctx, val, seg_val, style_val, unit_val|
         @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
         if @tab == 'jpp'
           @jpp_dist_inch = to_inch(val, @unit) if val.is_a?(Numeric)
@@ -1647,7 +2027,7 @@ module EXDPowerBar
         @model.active_view.invalidate
       end
 
-      dialog.add_action_callback('apply') do |_ctx, val, seg_val, style_val, unit_val, coalesce|
+      add_cb(dialog, 'apply') do |_ctx, val, seg_val, style_val, unit_val, coalesce|
         @unit = unit_val.to_s if UNIT_TO_INCH.key?(unit_val.to_s)
         v_inch = to_inch(val, @unit)
         max_s = @tab == 'bevel' ? 32 : 64
@@ -1656,15 +2036,16 @@ module EXDPowerBar
         execute_apply(v_inch, seg, sty, !!coalesce)
       end
 
-      dialog.add_action_callback('restore') { |_ctx| execute_restore }
-      dialog.add_action_callback('clear') { |_ctx| clear_targets; @model.active_view.invalidate }
+      add_cb(dialog, 'restore') { |_ctx| execute_restore }
+      add_cb(dialog, 'clear') { |_ctx| clear_targets; @model.active_view.invalidate }
 
       dialog.set_on_closed do
         next if @closing_dialog
 
         @dialog = nil
         @dialog_ready = false
-        if @model && @model.valid? && @model.tools.respond_to?(:active_tool) && @model.tools.active_tool == self
+        EXDPowerBar.forget_tool(self) if EXDPowerBar.respond_to?(:forget_tool)
+        if @tool_active && @model && @model.valid?
           @model.select_tool(nil)
         end
       end
@@ -1696,6 +2077,54 @@ module EXDPowerBar
         updateUrl: Updater.update_url
       }
       @dialog.execute_script("onUpdateInfo(#{payload.to_json})")
+    end
+
+    def execute_dim_apply(allow_coalesce)
+      raise 'Klik objek (Group/Component/Face) atau Edge terlebih dahulu.' unless @dim_plan
+
+      active = @model.active_entities
+      if @mode == :create
+        @op_started = false
+        @model.start_operation('EXD Dimensi', true)
+        @op_started = true
+        grp = DimGeometry.apply_dimensions(
+          active, @dim_plan, @dim_offset_inch, @dim_show_x, @dim_show_y, @dim_show_z, @dim_placement,
+          dim_mode: @dim_mode, dim_view: @dim_view, flip_side: @dim_flip_side, show_suffix: @dim_show_suffix,
+          unit: @unit, dim_step: @dim_step
+        )
+        @model.commit_operation
+        @op_started = false
+
+        did = grp.get_attribute(DimGeometry::DICT_ENTITY, 'dim_id')
+        @coalesce_key = [:dim, did]
+        enter_dim_edit(did, grp)
+        show_dialog_message('Dimensi berhasil dipasang! Offset & opsi masih bisa diubah modular.', false)
+      elsif @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
+        coalesce = allow_coalesce && (@coalesce_key == [:dim, @dim_edit_id])
+        @op_started = false
+        @model.start_operation('Update EXD Dimensi', true, false, coalesce)
+        @op_started = true
+        grp = DimGeometry.apply_dimensions(
+          active, @dim_plan, @dim_offset_inch, @dim_show_x, @dim_show_y, @dim_show_z, @dim_placement,
+          dim_mode: @dim_mode, dim_view: @dim_view, flip_side: @dim_flip_side, show_suffix: @dim_show_suffix,
+          unit: @unit, dim_step: @dim_step,
+          existing_dim_id: @dim_edit_id, existing_group: @dim_edit_group
+        )
+        @model.commit_operation
+        @op_started = false
+
+        @coalesce_key = [:dim, @dim_edit_id]
+        enter_dim_edit(@dim_edit_id, grp)
+        show_dialog_message('Dimensi diperbarui!', false)
+      else
+        raise 'Pilih objek atau Group EXD Dimensi terlebih dahulu.'
+      end
+      @model.active_view.invalidate
+    rescue StandardError => err
+      @model.abort_operation if @op_started
+      @op_started = false
+      show_dialog_message(err.message, true)
+      @model.active_view.invalidate
     end
 
     def execute_bend_apply(allow_coalesce)
@@ -2000,6 +2429,22 @@ module EXDPowerBar
         @coalesce_key = nil
         set_bend_target(ent)
         show_dialog_message('Objek dikembalikan ke bentuk lurus semula.', false)
+      elsif @tab == 'dim' && @dim_edit_group && @dim_edit_group.valid?
+        @op_started = false
+        @model.start_operation('Hapus EXD Dimensi', true)
+        @op_started = true
+        if @dim_edit_group.respond_to?(:erase!)
+          @dim_edit_group.erase!
+        else
+          active.erase_entities(@dim_edit_group)
+        end
+        dict = active.parent.attribute_dictionary(DimGeometry::DICT_STORE, false)
+        dict.delete_key(@dim_edit_id) if dict && @dim_edit_id
+        @model.commit_operation
+        @op_started = false
+
+        clear_targets
+        show_dialog_message('Grup dimensi berhasil dihapus.', false)
       end
 
       @model.active_view.invalidate
@@ -2129,6 +2574,41 @@ module EXDPowerBar
           bendPlane: @bend_plane,
           bendTargetName: target_label,
           bendDims: dims_label,
+          hint: @hint
+        }
+      elsif @tab == 'dim'
+        payload = {
+          tab: 'dim',
+          mode: @mode.to_s,
+          unit: @unit,
+          dimMode: @dim_mode,
+          dimView: @dim_view,
+          dimStep: @dim_step,
+          dimOffset: to_unit(@dim_offset_inch).round(3),
+          dimShowX: @dim_show_x,
+          dimShowY: @dim_show_y,
+          dimShowZ: @dim_show_z,
+          dimPlacement: @dim_placement,
+          dimFlipSide: @dim_flip_side,
+          dimShowSuffix: @dim_show_suffix,
+          dimKind: @dim_plan ? @dim_plan[:kind].to_s : nil,
+          dimLabel: @dim_plan ? @dim_plan[:label] : nil,
+          dimW: (@dim_plan && @dim_plan[:size_x]) ? DimGeometry.format_dim_number(@dim_plan[:size_x], @unit, @dim_step) : nil,
+          dimD: (@dim_plan && @dim_plan[:size_y]) ? DimGeometry.format_dim_number(@dim_plan[:size_y], @unit, @dim_step) : nil,
+          dimH: (@dim_plan && @dim_plan[:size_z]) ? DimGeometry.format_dim_number(@dim_plan[:size_z], @unit, @dim_step) : nil,
+          dimEdgeTotal: (@dim_plan && @dim_plan[:total_length]) ? DimGeometry.format_dim_number(@dim_plan[:total_length], @unit, @dim_step) : nil,
+          dimChainX: (@dim_plan && @dim_plan[:x_ticks]) ? [@dim_plan[:x_ticks].size - 1, 0].max : 0,
+          dimChainY: (@dim_plan && @dim_plan[:y_ticks]) ? [@dim_plan[:y_ticks].size - 1, 0].max : 0,
+          hint: @hint
+        }
+      elsif @tab == 'guides'
+        gs = CompositionGuides.state
+        payload = {
+          tab: 'guides',
+          mode: gs[:enabled] ? 'edit' : 'pick',
+          unit: @unit,
+          guides: gs,
+          overlaySupported: CompositionGuides.overlay_supported?,
           hint: @hint
         }
       else

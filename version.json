@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
-  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.1.0/EXD_Power_Bar_v1.1.0.rbz",
-  "notes": "EXD Power Bar v1.1.0: PNG/JPG auto-trace ke Vector 3D, Drag & Drop file, tombol 1-Klik Update (GitHub), dan pembaruan UI Anti-Slop CAD."
+  "version": "1.2.0",
+  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.2.0/EXD_Power_Bar_v1.2.0.rbz",
+  "notes": "EXD Power Bar v1.2.0: Tab Dimensi (kamera Parallel Front/Side/Top/3D, satuan mm/cm/m, presisi/kelipatan angka, menempel ke vertex asli), Tab Guides (Composition Guides & Safe Frame Overlay), panel standby saat pindah ke Select Tool, tab-scoped modular editing, dan perbaikan auto-updater."
 }

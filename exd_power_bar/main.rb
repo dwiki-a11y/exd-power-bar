@@ -3,6 +3,8 @@ require_relative 'round_geometry'
 require_relative 'bevel_geometry'
 require_relative 'jpp_geometry'
 require_relative 'bend_geometry'
+require_relative 'dim_geometry'
+require_relative 'composition_guides'
 require_relative 'raster_tracer'
 require_relative 'vector_geometry'
 require_relative 'updater'
@@ -11,7 +13,7 @@ require_relative 'tool'
 module EXDPowerBar
   extend self
 
-  VERSION = '1.1.0'.freeze unless defined?(VERSION)
+  VERSION = '1.2.0'.freeze unless defined?(VERSION)
   @last_tab = 'round'
 
   def last_tab
@@ -19,7 +21,7 @@ module EXDPowerBar
   end
 
   def last_tab=(tab)
-    @last_tab = %w[round bevel jpp bend vector].include?(tab.to_s) ? tab.to_s : 'round'
+    @last_tab = %w[round bevel jpp bend vector dim guides].include?(tab.to_s) ? tab.to_s : 'round'
   end
 
   def activate(tab = nil)
@@ -28,7 +30,21 @@ module EXDPowerBar
 
     chosen = tab ? tab.to_s : @last_tab
     @last_tab = chosen if tab
-    model.select_tool(Tool.new(chosen))
+
+    # Pakai ulang panel yang masih terbuka (standby) agar tidak muncul panel ganda.
+    existing = @current_tool
+    if existing && existing.respond_to?(:dialog_open?) && existing.dialog_open?
+      model.select_tool(existing) unless existing.tool_active?
+      existing.switch_tab(chosen) if tab
+      return
+    end
+
+    @current_tool = Tool.new(chosen)
+    model.select_tool(@current_tool)
+  end
+
+  def forget_tool(tool)
+    @current_tool = nil if @current_tool.equal?(tool)
   end
 
   def reload
@@ -36,6 +52,8 @@ module EXDPowerBar
     load File.join(__dir__, 'bevel_geometry.rb')
     load File.join(__dir__, 'jpp_geometry.rb')
     load File.join(__dir__, 'bend_geometry.rb')
+    load File.join(__dir__, 'dim_geometry.rb')
+    load File.join(__dir__, 'composition_guides.rb')
     load File.join(__dir__, 'raster_tracer.rb')
     load File.join(__dir__, 'vector_geometry.rb')
     load File.join(__dir__, 'updater.rb')
@@ -98,11 +116,27 @@ module EXDPowerBar
     )
     cmd_vec = make_cmd.call(
       'EXD Vector 3D',
-      'EXD Vector 3D (SVG / PDF / AI)',
-      'Ubah file SVG, PDF, atau Adobe AI otomatis menjadi objek 3D.',
+      'EXD Vector 3D (SVG / PDF / AI / PNG / JPG)',
+      'Ubah file SVG, PDF, AI, PNG, atau JPG otomatis menjadi objek 3D.',
       File.join(icons_dir, 'tab_vector_24.png'),
       File.join(icons_dir, 'tab_vector_32.png'),
       'vector'
+    )
+    cmd_dim = make_cmd.call(
+      'EXD Dimensi',
+      'EXD Dimensi (Ukuran Otomatis W/D/H & Edge)',
+      'Pasang dimensi otomatis total objek (W/D/H), rincian chain, atau panjang edge.',
+      File.join(icons_dir, 'tab_dim_24.png'),
+      File.join(icons_dir, 'tab_dim_32.png'),
+      'dim'
+    )
+    cmd_guides = make_cmd.call(
+      'EXD Guides',
+      'EXD Guides (Composition Guides & Safe Frame)',
+      'Tampilkan grid komposisi (Rule of Thirds, Golden Ratio, Spiral) & rasio kamera.',
+      File.join(icons_dir, 'tab_guides_24.png'),
+      File.join(icons_dir, 'tab_guides_32.png'),
+      'guides'
     )
 
     cmd_update = UI::Command.new('Update EXD Power Bar') { EXDPowerBar::Updater.run_toolbar_update }
@@ -122,6 +156,8 @@ module EXDPowerBar
     sub.add_item(cmd_jpp)
     sub.add_item(cmd_bend)
     sub.add_item(cmd_vec)
+    sub.add_item(cmd_dim)
+    sub.add_item(cmd_guides)
     sub.add_separator
     sub.add_item(cmd_update)
 
@@ -133,6 +169,8 @@ module EXDPowerBar
     toolbar.add_item(cmd_jpp)
     toolbar.add_item(cmd_bend)
     toolbar.add_item(cmd_vec)
+    toolbar.add_item(cmd_dim)
+    toolbar.add_item(cmd_guides)
     toolbar.add_separator
     toolbar.add_item(cmd_update)
     toolbar.restore

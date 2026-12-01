@@ -46,8 +46,8 @@
 
   .main-tabs {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 2px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
     background: var(--input-bg);
     padding: 3px;
     border-radius: 8px;
@@ -60,7 +60,7 @@
     font: inherit;
     font-size: 11.5px;
     font-weight: 600;
-    padding: 8px 4px;
+    padding: 7px 4px;
     border-radius: 5px;
     cursor: pointer;
     transition: background .12s, color .12s;
@@ -227,6 +227,8 @@
     <button type="button" role="tab" aria-selected="false" data-tab="jpp">Push Pull</button>
     <button type="button" role="tab" aria-selected="false" data-tab="vector">Vector 3D</button>
     <button type="button" role="tab" aria-selected="false" data-tab="bend">Bend</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="dim">Dimensi</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="guides">Guides</button>
   </nav>
 
   <section class="preview-box">
@@ -504,6 +506,195 @@
     </div>
   </div>
 
+  <!-- DIMENSI (AUTO-DIMENSIONING) PANEL -->
+  <div id="dimPanels" class="col-stack hidden">
+    <div class="card">
+      <div class="row-head">
+        <span>Kamera Parallel View</span>
+        <span class="sub">1-Klik Siap Screenshot</span>
+      </div>
+      <div class="segmented four" id="dimViewTabs">
+        <button type="button" data-dview="front" class="active">Front</button>
+        <button type="button" data-dview="side">Side</button>
+        <button type="button" data-dview="top">Top</button>
+        <button type="button" data-dview="3d">3D Iso</button>
+      </div>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Satuan Teks Ukuran</span>
+        <span class="sub" id="dimUnitDesc">Milimeter (mm)</span>
+      </div>
+      <div class="segmented" id="dimUnitTabs">
+        <button type="button" data-dunit="mm" class="active">mm</button>
+        <button type="button" data-dunit="cm">cm</button>
+        <button type="button" data-dunit="m">m</button>
+      </div>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Presisi / Kelipatan Angka</span>
+        <span class="sub" id="dimStepDesc">Bulat 1 mm</span>
+      </div>
+      <div class="chips" id="dimStepChips">
+        <button type="button" class="chip" data-dstep="0.01">0.01</button>
+        <button type="button" class="chip" data-dstep="0.1">0.1</button>
+        <button type="button" class="chip" data-dstep="0.5">0.5</button>
+        <button type="button" class="chip" data-dstep="1">1</button>
+        <button type="button" class="chip" data-dstep="5">5</button>
+        <button type="button" class="chip" data-dstep="10">10</button>
+        <button type="button" class="chip" data-dstep="50">50</button>
+        <button type="button" class="chip" data-dstep="100">100</button>
+      </div>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Mode Dimensi Otomatis</span>
+        <span class="sub" id="dimModeDesc">Total W × D × H</span>
+      </div>
+      <div class="segmented" id="dimModeTabs">
+        <button type="button" data-dmode="total" class="active">Total Objek</button>
+        <button type="button" data-dmode="chain">Rincian + Total</button>
+        <button type="button" data-dmode="edges">Per Edge</button>
+      </div>
+
+      <div id="dimAxesWrap" class="col-stack">
+        <div class="row-head">
+          <span>Sumbu yang Ditampilkan</span>
+          <span class="sub">Shift+Klik = Gabung</span>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <label class="toggle-row"><input id="dimShowX" type="checkbox" checked><span>Lebar (X)</span></label>
+          <label class="toggle-row"><input id="dimShowY" type="checkbox" checked><span>Dalam (Y)</span></label>
+          <label class="toggle-row"><input id="dimShowZ" type="checkbox" checked><span>Tinggi (Z)</span></label>
+        </div>
+
+        <div class="row-head"><span>Posisi Garis Horizontal</span></div>
+        <div class="segmented two" id="dimPlaceTabs">
+          <button type="button" data-plc="bottom" class="active">Bawah</button>
+          <button type="button" data-plc="top">Atas</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span>Jarak Offset Dimensi</span>
+        <span class="sub">Jarak dari tepi objek</span>
+      </div>
+      <div class="input-row">
+        <input id="dimOffNum" type="number" min="1" step="any" value="150">
+        <select id="dimUnitSel">
+          <option value="mm">mm</option>
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+          <option value="inch">inch</option>
+        </select>
+      </div>
+      <input id="dimOffRange" type="range" min="10" max="1000" step="10" value="150">
+      <div class="chips" id="dimPresets">
+        <button type="button" class="chip" data-mm="50">50mm</button>
+        <button type="button" class="chip" data-mm="100">100mm</button>
+        <button type="button" class="chip" data-mm="200">200mm</button>
+        <button type="button" class="chip" data-mm="300">300mm</button>
+        <button type="button" class="chip" data-mm="500">500mm</button>
+      </div>
+
+      <label class="toggle-row">
+        <input id="dimSuffixChk" type="checkbox">
+        <span>Tambah akhiran W / D / H (mis. 5000 mm W)</span>
+      </label>
+      <label class="toggle-row">
+        <input id="dimFlipChk" type="checkbox">
+        <span>Balik sisi penempatan dimensi</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- COMPOSITION GUIDES PANEL -->
+  <div id="guidesPanels" class="col-stack hidden">
+    <div class="card">
+      <div class="row-head">
+        <span>Composition Guides</span>
+        <span class="sub" id="gOverlayInfo">Overlay Viewport</span>
+      </div>
+      <label class="toggle-row" style="color:var(--text);font-weight:600">
+        <input id="gEnabled" type="checkbox">
+        <span>Aktifkan Guides di Viewport 3D</span>
+      </label>
+
+      <div class="row-head" style="margin-top:2px">
+        <span>Aspect Ratio / Safe Frame</span>
+      </div>
+      <div class="input-row">
+        <select id="gAspectSel" style="width:100%;flex:1">
+          <option value="viewport">Match Viewport</option>
+          <option value="16:9">16:9 — Widescreen</option>
+          <option value="1:1">1:1 — Square</option>
+          <option value="4:3">4:3 — Picture</option>
+          <option value="5:4">5:4 — Landscape</option>
+          <option value="4:5">4:5 — Portrait</option>
+          <option value="3:2">3:2 — Standard Landscape</option>
+          <option value="2:3">2:3 — Standard Portrait</option>
+          <option value="1.618:1">1.618:1 — Golden Ratio Landscape</option>
+          <option value="1:1.618">1:1.618 — Golden Ratio Portrait</option>
+          <option value="9:16">9:16 — Story / Reels</option>
+        </select>
+      </div>
+
+      <label class="toggle-row">
+        <input id="gApplyCam" type="checkbox">
+        <span>Terapkan rasio ke Kamera SketchUp</span>
+      </label>
+
+      <div class="row-head">
+        <span>Opasitas Safe Frame</span>
+        <span class="sub" id="gSafeOpVal">55%</span>
+      </div>
+      <input id="gSafeOp" type="range" min="0" max="90" step="5" value="55">
+    </div>
+
+    <div class="card">
+      <div class="row-head">
+        <span>Grid Dasar &amp; Golden Ratio</span>
+        <span class="sub">Bisa digabung</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <label class="toggle-row"><input id="gThirds" type="checkbox" checked><span>Rule of Thirds</span></label>
+        <label class="toggle-row"><input id="gPhi" type="checkbox"><span>Phi Grid (1.618)</span></label>
+        <label class="toggle-row"><input id="gCenter" type="checkbox"><span>Center Cross</span></label>
+        <label class="toggle-row"><input id="gTriA" type="checkbox"><span>Golden Tri (\)</span></label>
+        <label class="toggle-row"><input id="gDiagonals" type="checkbox"><span>Diagonals</span></label>
+        <label class="toggle-row"><input id="gTriB" type="checkbox"><span>Golden Tri (/)</span></label>
+        <label class="toggle-row"><input id="gDynamic" type="checkbox"><span>Dynamic Sym</span></label>
+        <label class="toggle-row"><input id="gSpiral" type="checkbox"><span>Golden Spiral</span></label>
+      </div>
+
+      <div id="gSpiralOrientWrap" class="col-stack hidden" style="margin-top:2px">
+        <div class="row-head"><span>Arah Golden Spiral</span></div>
+        <div class="segmented four" id="gSpiralTabs">
+          <button type="button" data-ori="0" class="active">Kiri Atas</button>
+          <button type="button" data-ori="1">Kanan Atas</button>
+          <button type="button" data-ori="2">Kanan Bawah</button>
+          <button type="button" data-ori="3">Kiri Bawah</button>
+        </div>
+      </div>
+
+      <div class="row-head" style="margin-top:3px">
+        <span>Warna &amp; Tebal Garis</span>
+        <div class="chips" id="gWidthChips">
+          <button type="button" class="chip" data-lw="1">1px</button>
+          <button type="button" class="chip" data-lw="2">2px</button>
+          <button type="button" class="chip" data-lw="3">3px</button>
+        </div>
+      </div>
+      <div class="chips" id="gColorChips">
+        <button type="button" class="chip" data-col="cyan">Cyan</button>
+        <button type="button" class="chip" data-col="white">Putih</button>
+        <button type="button" class="chip" data-col="yellow">Kuning</button>
+        <button type="button" class="chip" data-col="red">Merah</button>
+        <button type="button" class="chip" data-col="green">Hijau</button>
+      </div>
+    </div>
+  </div>
+
   <label class="toggle-row" style="padding-inline:2px">
     <input id="autoUpdate" type="checkbox" checked>
     <span>Auto-update model saat nilai diubah (Mode Edit)</span>
@@ -557,7 +748,43 @@
     bendPlane: 'xy',
     bendTargetName: null,
     bendDims: null,
-    appVersion: '1.1.0',
+    dimMode: 'total',
+    dimView: 'front',
+    dimStep: 1,
+    dimOffset: 150,
+    dimShowX: true,
+    dimShowY: true,
+    dimShowZ: true,
+    dimPlacement: 'bottom',
+    dimFlipSide: false,
+    dimShowSuffix: false,
+    dimKind: null,
+    dimLabel: null,
+    dimW: null,
+    dimD: null,
+    dimH: null,
+    dimEdgeTotal: null,
+    dimChainX: 0,
+    dimChainY: 0,
+    overlaySupported: true,
+    guides: {
+      enabled: false,
+      aspect: 'viewport',
+      apply_camera: false,
+      safe_frame_opacity: 55,
+      color: 'cyan',
+      line_width: 1,
+      thirds: true,
+      center: false,
+      diagonals: false,
+      dynamic: false,
+      phi: false,
+      tri_a: false,
+      tri_b: false,
+      spiral: false,
+      spiral_orient: 0
+    },
+    appVersion: '1.2.0',
     updateUrl: '',
     count: 0,
     maxRadius: null,
@@ -578,6 +805,8 @@
     const isJpp = state.tab === 'jpp';
     const isVec = state.tab === 'vector';
     const isBend = state.tab === 'bend';
+    const isDim = state.tab === 'dim';
+    const isGuides = state.tab === 'guides';
     const isBevel = state.tab === 'bevel';
 
     if (state.appVersion && !pendingRbzUrl && !$('btnQuickUpdate').disabled) {
@@ -589,12 +818,118 @@
       b.classList.toggle('active', act);
       b.setAttribute('aria-selected', act ? 'true' : 'false');
     });
-    $('edgePanels').classList.toggle('hidden', isJpp || isVec || isBend);
+    $('edgePanels').classList.toggle('hidden', isJpp || isVec || isBend || isDim || isGuides);
     $('jppPanels').classList.toggle('hidden', !isJpp);
     $('vectorPanels').classList.toggle('hidden', !isVec);
     $('bendPanels').classList.toggle('hidden', !isBend);
+    $('dimPanels').classList.toggle('hidden', !isDim);
+    $('guidesPanels').classList.toggle('hidden', !isGuides);
+    $('autoUpdate').parentElement.classList.toggle('hidden', isGuides);
+    $('btnClear').textContent = isGuides ? 'Matikan Semua' : 'Pilih Ulang';
 
-    if (isBend) {
+    if (isGuides) {
+      const g = state.guides || {};
+      $('gEnabled').checked = !!g.enabled;
+      $('gAspectSel').value = g.aspect || 'viewport';
+      $('gApplyCam').checked = !!g.apply_camera;
+      $('gSafeOp').value = g.safe_frame_opacity != null ? g.safe_frame_opacity : 55;
+      $('gSafeOpVal').textContent = $('gSafeOp').value + '%';
+      $('gThirds').checked = !!g.thirds;
+      $('gCenter').checked = !!g.center;
+      $('gDiagonals').checked = !!g.diagonals;
+      $('gDynamic').checked = !!g.dynamic;
+      $('gPhi').checked = !!g.phi;
+      $('gTriA').checked = !!g.tri_a;
+      $('gTriB').checked = !!g.tri_b;
+      $('gSpiral').checked = !!g.spiral;
+      $('gSpiralOrientWrap').classList.toggle('hidden', !g.spiral);
+      document.querySelectorAll('#gSpiralTabs button').forEach(b => b.classList.toggle('active', Number(b.dataset.ori) === Number(g.spiral_orient || 0)));
+      document.querySelectorAll('#gColorChips .chip').forEach(b => {
+        const act = b.dataset.col === (g.color || 'cyan');
+        b.style.borderColor = act ? 'var(--cyan)' : '';
+        b.style.color = act ? 'var(--text)' : '';
+      });
+      document.querySelectorAll('#gWidthChips .chip').forEach(b => {
+        const act = Number(b.dataset.lw) === Number(g.line_width || 1);
+        b.style.borderColor = act ? 'var(--cyan)' : '';
+        b.style.color = act ? 'var(--text)' : '';
+      });
+      $('gOverlayInfo').textContent = state.overlaySupported ? 'Aktif saat Orbit/Pan' : 'Mode Tool (SU 2022)';
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (g.enabled) {
+        badge.textContent = 'Guides Aktif';
+        badge.classList.add('edit');
+      } else {
+        badge.textContent = 'Guides Mati';
+      }
+      $('btnApply').textContent = '+ Simpan Scene';
+      $('btnApply').disabled = false;
+      $('btnRestore').classList.add('hidden');
+      $('targetInfo').textContent = g.enabled ? `Rasio: ${g.aspect === 'viewport' ? 'Match Viewport' : g.aspect}` : 'Composition Guides nonaktif';
+      $('metaRight').textContent = state.overlaySupported ? 'Overlay SU 2023+' : 'Preview Viewport';
+    } else if (isDim) {
+      $('dimUnitSel').value = state.unit;
+      $('dimOffNum').value = fmt(state.dimOffset, state.unit);
+      const offMax = state.unit === 'm' ? 3 : (state.unit === 'cm' ? 100 : (state.unit === 'inch' ? 40 : 1000));
+      const offStep = state.unit === 'm' ? 0.05 : (state.unit === 'cm' || state.unit === 'inch' ? 1 : 10);
+      $('dimOffRange').min = offStep;
+      $('dimOffRange').max = Math.max(offMax, Math.abs(state.dimOffset) * 1.5);
+      $('dimOffRange').step = offStep;
+      $('dimOffRange').value = Math.max(offStep, state.dimOffset);
+
+      document.querySelectorAll('#dimViewTabs button').forEach(b => b.classList.toggle('active', b.dataset.dview === state.dimView));
+      document.querySelectorAll('#dimUnitTabs button').forEach(b => b.classList.toggle('active', b.dataset.dunit === state.unit));
+      const unitNames = { mm: 'Milimeter (mm)', cm: 'Sentimeter (cm)', m: 'Meter (m)', inch: 'Inci (inch)' };
+      $('dimUnitDesc').textContent = unitNames[state.unit] || state.unit;
+      const curStep = Number(state.dimStep) || 1;
+      document.querySelectorAll('#dimStepChips .chip').forEach(b => {
+        const act = Math.abs(Number(b.dataset.dstep) - curStep) < 1e-6;
+        b.style.background = act ? 'var(--accent)' : '';
+        b.style.borderColor = act ? 'var(--accent)' : '';
+        b.style.color = act ? '#ffffff' : '';
+      });
+      $('dimStepDesc').textContent = curStep < 1
+        ? `Presisi ${curStep} ${state.unit}`
+        : (curStep === 1 ? `Bulat 1 ${state.unit}` : `Kelipatan ${curStep} ${state.unit}`);
+      document.querySelectorAll('#dimModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.dmode === state.dimMode));
+      document.querySelectorAll('#dimPlaceTabs button').forEach(b => b.classList.toggle('active', b.dataset.plc === state.dimPlacement));
+      $('dimShowX').checked = !!state.dimShowX;
+      $('dimShowY').checked = !!state.dimShowY;
+      $('dimShowZ').checked = !!state.dimShowZ;
+      $('dimSuffixChk').checked = !!state.dimShowSuffix;
+      $('dimFlipChk').checked = !!state.dimFlipSide;
+
+      const isEdgeDim = state.dimMode === 'edges';
+      $('dimAxesWrap').classList.toggle('hidden', isEdgeDim);
+      const modeDesc = { total: 'Total W × D × H', chain: 'Rincian Sub-Objek + Total', edges: 'Panjang Garis Edge' };
+      $('dimModeDesc').textContent = modeDesc[state.dimMode] || '';
+
+      const badge = $('modeBadge');
+      badge.className = 'badge';
+      if (state.mode === 'create') {
+        badge.textContent = 'Siap Dimensi';
+        badge.classList.add('create');
+        $('btnApply').textContent = 'Pasang Dimensi';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.add('hidden');
+      } else if (state.mode === 'edit') {
+        badge.textContent = 'Edit Modular';
+        badge.classList.add('edit');
+        $('btnApply').textContent = 'Update Dimensi';
+        $('btnApply').disabled = false;
+        $('btnRestore').classList.remove('hidden');
+        $('btnRestore').textContent = 'Hapus';
+      } else {
+        badge.textContent = isEdgeDim ? 'Klik Edge' : 'Klik Objek';
+        $('btnApply').textContent = 'Pasang Dimensi';
+        $('btnApply').disabled = true;
+        $('btnRestore').classList.add('hidden');
+      }
+      $('targetInfo').textContent = state.dimLabel || (isEdgeDim ? 'Belum ada edge dipilih' : 'Belum ada objek dipilih');
+      $('metaRight').textContent = 'Shift+Klik = Tambah';
+    } else if (isBend) {
       $('bendAngleNum').value = state.bendAngle;
       $('bendAngleRange').value = state.bendAngle;
       $('bendAngleVal').textContent = state.bendAngle + '°';
@@ -819,14 +1154,18 @@
     }
 
     if (state.hint) setStatus(state.hint, true);
-    else if (state.mode === 'pick') {
-      if (isBend) setStatus('Klik Group atau Component di SketchUp yang ingin dibengkokkan.', false);
+    else if (isGuides) {
+      setStatus(state.guides && state.guides.enabled ? 'Composition Guides aktif di viewport. Putar kamera bebas lalu klik + Simpan Scene.' : 'Centang "Aktifkan Guides di Viewport 3D" atau pilih grid untuk memulai.', false);
+    } else if (state.mode === 'pick') {
+      if (isDim) setStatus(state.dimMode === 'edges' ? 'Klik garis edge untuk mengukur panjangnya (Shift+Klik untuk banyak).' : 'Klik Group/Component/Face untuk info ukuran & dimensi otomatis.', false);
+      else if (isBend) setStatus('Klik Group atau Component di SketchUp yang ingin dibengkokkan.', false);
       else if (isVec) setStatus('Pilih atau tarik file .svg, .pdf, .ai, .png, atau .jpg untuk diubah jadi 3D.', false);
       else if (isJpp) setStatus('Klik face atau permukaan lengkung untuk Push Pull.', false);
       else if (isBevel) setStatus('Klik edge, loop kurva, atau face pada model.', false);
       else setStatus('Klik garis edge sudut pada model (Shift+Klik untuk banyak).', false);
     } else if (state.mode === 'create') {
-      if (isBend) setStatus('Atur sumbu, sudut (-360..360°), dan segmen lalu klik Terapkan Bend.', false);
+      if (isDim) setStatus('Atur mode, sumbu W/D/H, dan offset lalu klik Pasang Dimensi (atau Enter).', false);
+      else if (isBend) setStatus('Atur sumbu, sudut (-360..360°), dan segmen lalu klik Terapkan Bend.', false);
       else setStatus(isVec ? 'Atur ukuran & ketebalan, klik model untuk posisi, lalu Buat 3D Object.' : 'Atur nilai lalu klik Terapkan (atau tekan Enter).', false);
     }
 
@@ -845,6 +1184,8 @@
         window.sketchup.preview_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit);
       } else if (state.tab === 'bend') {
         window.sketchup.preview_bend(state.bendAngle, state.bendSegments, state.bendPlane);
+      } else if (state.tab === 'dim') {
+        window.sketchup.preview_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep);
       } else {
         const val = state.tab === 'jpp' ? state.jppDist : state.radius;
         window.sketchup.preview(val, state.segments, state.style, state.unit);
@@ -861,7 +1202,14 @@
 
   function sendApply(coalesce) {
     if (!window.sketchup) return;
-    if (state.tab === 'bend') {
+    if (state.tab === 'guides') {
+      window.sketchup.add_guides_scene();
+      return;
+    }
+    if (state.tab === 'dim') {
+      if (!(state.dimOffset > 0)) { setStatus('Jarak offset dimensi harus lebih dari 0.', true); return; }
+      window.sketchup.apply_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep, !!coalesce);
+    } else if (state.tab === 'bend') {
       if (!Number.isFinite(state.bendAngle) || Math.abs(state.bendAngle) < 0.5) {
         setStatus('Masukkan sudut lengkung minimal 0.5° (tidak boleh 0°).', true);
         return;
@@ -896,6 +1244,105 @@
       svg.appendChild(n);
       return n;
     };
+
+    if (state.tab === 'guides') {
+      const g = state.guides || {};
+      const colMap = { cyan: '#38bdf8', white: '#f8fafc', yellow: '#facc15', red: '#f87171', green: '#34d399' };
+      const strokeCol = g.enabled ? (colMap[g.color] || '#38bdf8') : '#475569';
+      const ratios = { viewport: 16 / 9, '16:9': 16 / 9, '1:1': 1, '4:3': 4 / 3, '5:4': 1.25, '4:5': 0.8, '3:2': 1.5, '2:3': 2 / 3, '1.618:1': 1.618, '1:1.618': 0.618, '9:16': 9 / 16 };
+      const r = ratios[g.aspect] || (16 / 9);
+      const boxH = 74;
+      const boxW = Math.min(138, Math.round(boxH * r));
+      const realH = Math.min(boxH, Math.round(boxW / r));
+      const x0 = 166 + (138 - boxW) / 2;
+      const y0 = (92 - realH) / 2;
+
+      el('rect', { x: 166, y: 9, width: 138, height: 74, fill: '#0b0e14', stroke: '#2c3547', 'stroke-width': 1 });
+      el('rect', { x: x0, y: y0, width: boxW, height: realH, fill: '#141923', stroke: strokeCol, 'stroke-width': 1.3 });
+      if (g.thirds) {
+        [1 / 3, 2 / 3].forEach(f => {
+          el('line', { x1: x0 + boxW * f, y1: y0, x2: x0 + boxW * f, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1 });
+          el('line', { x1: x0, y1: y0 + realH * f, x2: x0 + boxW, y2: y0 + realH * f, stroke: strokeCol, 'stroke-width': 1 });
+        });
+      }
+      if (g.phi) {
+        [0.382, 0.618].forEach(f => {
+          el('line', { x1: x0 + boxW * f, y1: y0, x2: x0 + boxW * f, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+          el('line', { x1: x0, y1: y0 + realH * f, x2: x0 + boxW, y2: y0 + realH * f, stroke: strokeCol, 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+        });
+      }
+      if (g.center) {
+        el('line', { x1: x0 + boxW / 2, y1: y0, x2: x0 + boxW / 2, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 0.9, 'stroke-dasharray': '2 2' });
+        el('line', { x1: x0, y1: y0 + realH / 2, x2: x0 + boxW, y2: y0 + realH / 2, stroke: strokeCol, 'stroke-width': 0.9, 'stroke-dasharray': '2 2' });
+      }
+      if (g.diagonals || g.dynamic || g.tri_a) {
+        el('line', { x1: x0, y1: y0, x2: x0 + boxW, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1 });
+      }
+      if (g.diagonals || g.dynamic || g.tri_b) {
+        el('line', { x1: x0, y1: y0 + realH, x2: x0 + boxW, y2: y0, stroke: strokeCol, 'stroke-width': 1 });
+      }
+      if (g.spiral) {
+        el('path', {
+          d: `M ${x0} ${y0 + realH} Q ${x0} ${y0} ${x0 + boxW * 0.62} ${y0} Q ${x0 + boxW} ${y0} ${x0 + boxW} ${y0 + realH * 0.62} Q ${x0 + boxW} ${y0 + realH} ${x0 + boxW * 0.72} ${y0 + realH * 0.72}`,
+          fill: 'none', stroke: strokeCol, 'stroke-width': 1.5
+        });
+      }
+
+      const activeNames = [
+        g.thirds && 'Thirds', g.phi && 'Phi', g.center && 'Center', g.diagonals && 'Diag',
+        g.dynamic && 'Dynamic', g.tri_a && 'Tri\\', g.tri_b && 'Tri/', g.spiral && 'Spiral'
+      ].filter(Boolean);
+      const t1 = el('text', { x: 14, y: 28, fill: '#edf2f7', 'font-size': 12.5, 'font-weight': 700 });
+      t1.textContent = g.aspect === 'viewport' ? 'Match Viewport' : `Rasio ${g.aspect}`;
+      const t2 = el('text', { x: 14, y: 48, fill: '#94a3b8', 'font-size': 11 });
+      t2.textContent = activeNames.length ? activeNames.slice(0, 3).join(' · ') : 'Belum ada grid aktif';
+      const t3 = el('text', { x: 14, y: 68, fill: g.enabled ? '#6ee7b7' : '#94a3b8', 'font-size': 11, 'font-weight': 600 });
+      t3.textContent = g.enabled ? 'Overlay Aktif' : 'Overlay Nonaktif';
+      return;
+    }
+
+    if (state.tab === 'dim') {
+      // Right architectural diagram
+      el('rect', { x: 196, y: 22, width: 78, height: 48, fill: 'rgba(56,189,248,0.12)', stroke: '#64748b', 'stroke-width': 1.5 });
+      if (state.dimMode === 'chain') {
+        el('line', { x1: 222, y1: 22, x2: 222, y2: 46, stroke: '#475569', 'stroke-width': 1 });
+        el('line', { x1: 248, y1: 22, x2: 248, y2: 46, stroke: '#475569', 'stroke-width': 1 });
+        el('line', { x1: 196, y1: 13, x2: 274, y2: 13, stroke: '#38bdf8', 'stroke-width': 1.6 });
+        [196, 222, 248, 274].forEach(x => el('line', { x1: x, y1: 10, x2: x, y2: 20, stroke: '#94a3b8', 'stroke-width': 1 }));
+      }
+      if (state.dimShowX || state.dimMode === 'edges') {
+        el('line', { x1: 196, y1: 80, x2: 274, y2: 80, stroke: '#38bdf8', 'stroke-width': 2 });
+        el('line', { x1: 196, y1: 72, x2: 196, y2: 83, stroke: '#94a3b8', 'stroke-width': 1 });
+        el('line', { x1: 274, y1: 72, x2: 274, y2: 83, stroke: '#94a3b8', 'stroke-width': 1 });
+      }
+      if (state.dimShowY && state.dimMode !== 'edges') {
+        el('line', { x1: 286, y1: 22, x2: 286, y2: 70, stroke: '#38bdf8', 'stroke-width': 2 });
+        el('line', { x1: 277, y1: 22, x2: 289, y2: 22, stroke: '#94a3b8', 'stroke-width': 1 });
+        el('line', { x1: 277, y1: 70, x2: 289, y2: 70, stroke: '#94a3b8', 'stroke-width': 1 });
+      }
+
+      // Left live measured readout
+      const t1 = el('text', { x: 14, y: 27, fill: '#edf2f7', 'font-size': 12.5, 'font-weight': 700 });
+      const t2 = el('text', { x: 14, y: 47, fill: '#94a3b8', 'font-size': 11.5 });
+      const t3 = el('text', { x: 14, y: 67, fill: '#38bdf8', 'font-size': 11.5, 'font-weight': 600 });
+
+      if (state.dimKind === 'edges' && state.dimEdgeTotal) {
+        t1.textContent = `Total: ${state.dimEdgeTotal} ${state.unit}`;
+        t2.textContent = state.dimLabel || 'Mode Per Edge';
+        t3.textContent = `Offset ${fmt(state.dimOffset, state.unit)} ${state.unit}`;
+      } else if (state.dimW != null) {
+        t1.textContent = `W: ${state.dimW} · D: ${state.dimD} ${state.unit}`;
+        t2.textContent = `Tinggi (H): ${state.dimH} ${state.unit}`;
+        t3.textContent = state.dimMode === 'chain' && (state.dimChainX > 1 || state.dimChainY > 1)
+          ? `Rincian: ${state.dimChainX}×${state.dimChainY} segmen`
+          : `Offset ${fmt(state.dimOffset, state.unit)} ${state.unit}`;
+      } else {
+        t1.textContent = 'Info Ukuran Otomatis';
+        t2.textContent = state.dimMode === 'edges' ? 'Klik Edge di model' : 'Klik Group / Component';
+        t3.textContent = 'Siap Screenshot Client';
+      }
+      return;
+    }
 
     if (state.tab === 'bend') {
       const ang = Math.max(-360, Math.min(360, Number(state.bendAngle) || 0));
@@ -1140,16 +1587,20 @@
     state.vecWidth *= scale;
     state.vecExtrude *= scale;
     state.vecStroke *= scale;
+    state.dimOffset *= scale;
     if (state.vecOrigW) state.vecOrigW *= scale;
     if (state.vecOrigH) state.vecOrigH *= scale;
     if (state.maxRadius) state.maxRadius *= scale;
     state.unit = nextUnit;
+    if (nextUnit === 'm' && state.dimStep >= 1) state.dimStep = 0.01;
+    else if (nextUnit === 'mm' && state.dimStep < 0.1) state.dimStep = 1;
     syncState(state);
     sendPreview();
   }
   $('unitSel').onchange = () => changeUnit($('unitSel').value);
   $('jppUnitSel').onchange = () => changeUnit($('jppUnitSel').value);
   $('vecUnitSel').onchange = () => changeUnit($('vecUnitSel').value);
+  $('dimUnitSel').onchange = () => changeUnit($('dimUnitSel').value);
 
   document.querySelectorAll('#radiusPresets .chip').forEach(b => {
     b.onclick = () => {
@@ -1461,6 +1912,78 @@
   };
   $('bendSegRange').onchange = () => maybeAutoUpdate();
 
+  // Dimensi (Auto-Dimensioning)
+  document.querySelectorAll('#dimViewTabs button').forEach(b => {
+    b.onclick = () => {
+      state.dimView = b.dataset.dview;
+      syncState(state);
+      if (window.sketchup) window.sketchup.set_dim_view(state.dimView);
+    };
+  });
+  document.querySelectorAll('#dimUnitTabs button').forEach(b => {
+    b.onclick = () => {
+      changeUnit(b.dataset.dunit);
+      maybeAutoUpdate();
+    };
+  });
+  document.querySelectorAll('#dimStepChips .chip').forEach(b => {
+    b.onclick = () => {
+      state.dimStep = Number(b.dataset.dstep) || 1;
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+  document.querySelectorAll('#dimModeTabs button').forEach(b => {
+    b.onclick = () => {
+      state.dimMode = b.dataset.dmode;
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+  document.querySelectorAll('#dimPlaceTabs button').forEach(b => {
+    b.onclick = () => {
+      state.dimPlacement = b.dataset.plc;
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+  $('dimShowX').onchange = () => { state.dimShowX = $('dimShowX').checked; sendPreview(); maybeAutoUpdate(); };
+  $('dimShowY').onchange = () => { state.dimShowY = $('dimShowY').checked; sendPreview(); maybeAutoUpdate(); };
+  $('dimShowZ').onchange = () => { state.dimShowZ = $('dimShowZ').checked; sendPreview(); maybeAutoUpdate(); };
+  $('dimSuffixChk').onchange = () => { state.dimShowSuffix = $('dimSuffixChk').checked; sendPreview(); maybeAutoUpdate(); };
+  $('dimFlipChk').onchange = () => { state.dimFlipSide = $('dimFlipChk').checked; sendPreview(); maybeAutoUpdate(); };
+
+  $('dimOffNum').oninput = () => {
+    const v = $('dimOffNum').valueAsNumber;
+    if (Number.isFinite(v) && v > 0) {
+      state.dimOffset = v;
+      $('dimOffRange').value = Math.min(Number($('dimOffRange').max), Math.max(Number($('dimOffRange').min), v));
+      sendPreview();
+    }
+  };
+  $('dimOffNum').onchange = () => maybeAutoUpdate();
+  $('dimOffNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
+
+  $('dimOffRange').oninput = () => {
+    const v = $('dimOffRange').valueAsNumber;
+    state.dimOffset = v;
+    $('dimOffNum').value = fmt(v, state.unit);
+    sendPreview();
+  };
+  $('dimOffRange').onchange = () => maybeAutoUpdate();
+
+  document.querySelectorAll('#dimPresets .chip').forEach(b => {
+    b.onclick = () => {
+      state.dimOffset = Number((Number(b.dataset.mm) / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
+      syncState(state);
+      sendPreview();
+      maybeAutoUpdate();
+    };
+  });
+
   // Auto-Updater UI (GitHub 1-Klik Update)
   $('btnQuickUpdate').onclick = () => {
     if (!window.sketchup) return;
@@ -1539,9 +2062,48 @@
     }
   };
 
+  // Composition Guides
+  function pushGuidesUpdate(patch) {
+    state.guides = Object.assign({}, state.guides || {}, patch);
+    if (window.sketchup) window.sketchup.update_guides(JSON.stringify(state.guides));
+    drawPreviewSvg();
+  }
+
+  $('gEnabled').onchange = () => pushGuidesUpdate({ enabled: $('gEnabled').checked });
+  $('gAspectSel').onchange = () => pushGuidesUpdate({ aspect: $('gAspectSel').value, enabled: true });
+  $('gApplyCam').onchange = () => pushGuidesUpdate({ apply_camera: $('gApplyCam').checked, enabled: true });
+  $('gSafeOp').oninput = () => {
+    const v = Math.round($('gSafeOp').valueAsNumber);
+    $('gSafeOpVal').textContent = v + '%';
+    pushGuidesUpdate({ safe_frame_opacity: v });
+  };
+  [
+    ['gThirds', 'thirds'], ['gCenter', 'center'], ['gDiagonals', 'diagonals'], ['gDynamic', 'dynamic'],
+    ['gPhi', 'phi'], ['gTriA', 'tri_a'], ['gTriB', 'tri_b'], ['gSpiral', 'spiral']
+  ].forEach(([id, key]) => {
+    $(id).onchange = () => {
+      const patch = { [key]: $(id).checked };
+      if ($(id).checked) patch.enabled = true;
+      pushGuidesUpdate(patch);
+    };
+  });
+  document.querySelectorAll('#gSpiralTabs button').forEach(b => {
+    b.onclick = () => pushGuidesUpdate({ spiral_orient: Number(b.dataset.ori), spiral: true, enabled: true });
+  });
+  document.querySelectorAll('#gColorChips .chip').forEach(b => {
+    b.onclick = () => pushGuidesUpdate({ color: b.dataset.col });
+  });
+  document.querySelectorAll('#gWidthChips .chip').forEach(b => {
+    b.onclick = () => pushGuidesUpdate({ line_width: Number(b.dataset.lw) });
+  });
+
   $('btnApply').onclick = () => sendApply(false);
   $('btnRestore').onclick = () => { if (window.sketchup) window.sketchup.restore(); };
-  $('btnClear').onclick = () => { if (window.sketchup) window.sketchup.clear(); };
+  $('btnClear').onclick = () => {
+    if (!window.sketchup) return;
+    if (state.tab === 'guides') window.sketchup.reset_guides();
+    else window.sketchup.clear();
+  };
 
   drawPreviewSvg();
   if (window.sketchup) window.sketchup.ready();
