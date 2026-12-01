@@ -1538,6 +1538,21 @@ module EXDPowerBar
         end
       end
 
+      dialog.add_action_callback('one_click_update') do |_ctx|
+        Updater.one_click_update do |res|
+          if @dialog && @dialog_ready
+            payload = {
+              stage: res[:stage].to_s,
+              ok: !!res[:ok],
+              current: res[:current] || Updater.current_version,
+              latest: res[:latest],
+              message: res[:message].to_s
+            }
+            @dialog.execute_script("onOneClickUpdateStage(#{payload.to_json})")
+          end
+        end
+      end
+
       dialog.add_action_callback('set_jpp_options') do |_ctx, jmode, fin, bord, vax, mgrp, surf|
         @jpp_mode = jmode.to_s if %w[joint vector normal follow].include?(jmode.to_s)
         @jpp_finishing = fin.to_s if %w[thicken offset].include?(fin.to_s)
@@ -2100,7 +2115,7 @@ module EXDPowerBar
         }
       end
 
-      payload[:appVersion] = EXDPowerBar::VERSION
+      payload[:appVersion] = Updater.current_version
       payload[:updateUrl] = Updater.update_url
       @dialog.execute_script("syncState(#{payload.to_json})")
     end

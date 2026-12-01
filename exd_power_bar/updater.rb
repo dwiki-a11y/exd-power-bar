@@ -18,6 +18,13 @@ module EXDPowerBar
     @cached_info = nil
 
     def current_version
+      loader = File.expand_path('../exd_power_bar.rb', __dir__)
+      if File.exist?(loader)
+        txt = File.read(loader, encoding: 'UTF-8')
+        return Regexp.last_match(1) if txt =~ /VERSION\s*=\s*['"]([^'"]+)['"]/
+      end
+      EXDPowerBar::VERSION
+    rescue StandardError
       EXDPowerBar::VERSION
     end
 
@@ -192,6 +199,71 @@ module EXDPowerBar
           callback.call(false, "Gagal memasang update: #{err.message}") if callback
         ensure
           File.delete(tmp_rbz) if File.exist?(tmp_rbz) rescue nil
+        end
+      end
+    end
+
+    def one_click_update(&callback)
+      check_for_update(force: true) do |res|
+        case res[:status]
+        when :available
+          if callback
+            callback.call(
+              stage: :downloading,
+              current: res[:current],
+              latest: res[:latest],
+              message: "Mengunduh & memasang v#{res[:latest]}..."
+            )
+          end
+          download_and_install(res[:rbz_url]) do |ok, msg|
+            if callback
+              callback.call(
+                stage: ok ? :installed : :error,
+                ok: ok,
+                current: current_version,
+                latest: res[:latest],
+                message: msg
+              )
+            end
+          end
+        when :up_to_date
+          if callback
+            callback.call(
+              stage: :up_to_date,
+              current: res[:current],
+              latest: res[:latest],
+              message: "EXD Power Bar sudah versi terbaru (v#{res[:current]})."
+            )
+          end
+        when :unconfigured
+          if callback
+            callback.call(
+              stage: :unconfigured,
+              current: res[:current],
+              message: 'Link sumber update belum diisi. Klik ikon pengaturan untuk menempel URL GitHub / Google Drive.'
+            )
+          end
+        else
+          if callback
+            callback.call(
+              stage: :error,
+              current: res[:current],
+              message: res[:error] || 'Gagal mengecek pembaruan.'
+            )
+          end
+        end
+      end
+    end
+
+    def run_toolbar_update
+      Sketchup.status_text = 'EXD Power Bar: Mengecek update...'
+      one_click_update do |res|
+        case res[:stage]
+        when :downloading
+          Sketchup.status_text = "EXD Power Bar: #{res[:message]}"
+        else
+          Sketchup.status_text = res[:message].to_s
+          UI.messagebox(res[:message].to_s)
         end
       end
     end

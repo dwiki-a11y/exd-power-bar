@@ -67,25 +67,42 @@
   }
   .main-tabs button small { font-size: 8.5px; font-weight: 400; opacity: 0.8; }
 
-  .header-right { display: flex; align-items: center; gap: 6px; }
-  .ver-pill {
+  .header-right { display: flex; align-items: center; gap: 5px; }
+  .update-btn-hdr {
+    border: 1px solid rgba(56, 189, 248, .45);
+    background: rgba(56, 189, 248, .12);
+    color: var(--cyan);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .14s;
+  }
+  .update-btn-hdr:hover:not(:disabled) {
+    background: rgba(56, 189, 248, .24);
+    border-color: var(--cyan);
+  }
+  .update-btn-hdr:disabled { opacity: .65; cursor: wait; }
+  .update-btn-hdr.has-update {
+    border-color: rgba(52, 211, 153, .75);
+    background: rgba(16, 185, 129, .22);
+    color: var(--green);
+  }
+  .gear-btn {
     border: 1px solid var(--border);
     background: var(--card-2);
     color: var(--muted);
     border-radius: 999px;
-    padding: 3px 8px;
+    padding: 3px 7px;
     font: inherit;
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 11px;
     cursor: pointer;
-    transition: border-color .12s, color .12s;
+    line-height: 1.2;
   }
-  .ver-pill:hover { border-color: var(--cyan); color: var(--text); }
-  .ver-pill.has-update {
-    border-color: rgba(52, 211, 153, .6);
-    background: rgba(52, 211, 153, .14);
-    color: var(--green);
-  }
+  .gear-btn:hover { border-color: var(--cyan); color: var(--text); }
   .update-banner {
     background: rgba(16, 185, 129, .12);
     border: 1px solid rgba(52, 211, 153, .45);
@@ -208,7 +225,8 @@
       </div>
     </div>
     <div class="header-right">
-      <button id="btnUpdateToggle" type="button" class="ver-pill" title="Pengaturan &amp; Cek Update Otomatis">v1.0.0</button>
+      <button id="btnQuickUpdate" type="button" class="update-btn-hdr" title="1-Klik cek &amp; pasang update terbaru dari GitHub">↻ Update</button>
+      <button id="btnUpdateToggle" type="button" class="gear-btn" title="Pengaturan Link Update (GitHub / Google Drive)">⚙</button>
       <span id="modeBadge" class="badge">Klik Edge</span>
     </div>
   </header>
@@ -594,7 +612,9 @@
 
     if (state.appVersion) {
       $('updateVerLabel').textContent = 'v' + state.appVersion;
-      if (!pendingRbzUrl) $('btnUpdateToggle').textContent = 'v' + state.appVersion;
+      if (!pendingRbzUrl && !$('btnQuickUpdate').disabled) {
+        $('btnQuickUpdate').textContent = '↻ Update';
+      }
     }
     if (typeof state.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
       $('updateUrlInput').value = state.updateUrl;
@@ -1390,7 +1410,14 @@
   };
   $('bendSegRange').onchange = () => maybeAutoUpdate();
 
-  // Auto-Updater UI
+  // Auto-Updater UI (1-Klik Update + Pengaturan)
+  $('btnQuickUpdate').onclick = () => {
+    if (!window.sketchup) return;
+    $('btnQuickUpdate').disabled = true;
+    $('btnQuickUpdate').textContent = 'Mengecek...';
+    setStatus('Mengecek pembaruan dari GitHub...', false);
+    window.sketchup.one_click_update();
+  };
   $('btnUpdateToggle').onclick = () => $('updatePanel').classList.toggle('hidden');
   $('btnSaveUpdateUrl').onclick = () => {
     const url = $('updateUrlInput').value.trim();
@@ -1406,6 +1433,8 @@
     if (!pendingRbzUrl || !window.sketchup) return;
     $('btnInstallUpdate').disabled = true;
     $('btnInstallUpdate').textContent = 'Mengunduh...';
+    $('btnQuickUpdate').disabled = true;
+    $('btnQuickUpdate').textContent = 'Mengunduh...';
     window.sketchup.install_update(pendingRbzUrl);
   };
 
@@ -1415,14 +1444,15 @@
     if (typeof info.updateUrl === 'string' && document.activeElement !== $('updateUrlInput')) {
       $('updateUrlInput').value = info.updateUrl;
     }
-    const pill = $('btnUpdateToggle');
+    const qbtn = $('btnQuickUpdate');
     const banner = $('updateBanner');
     const msgEl = $('updateStatusMsg');
+    $('updateVerLabel').textContent = 'v' + state.appVersion;
 
     if (info.status === 'available' && info.rbzUrl) {
       pendingRbzUrl = info.rbzUrl;
-      pill.textContent = 'Update v' + info.latest;
-      pill.classList.add('has-update');
+      qbtn.textContent = '⬇ Update v' + info.latest;
+      qbtn.classList.add('has-update');
       $('updateBannerTitle').textContent = `Versi v${info.latest} tersedia!`;
       $('updateBannerNote').textContent = info.notes ? info.notes.split('\n')[0].slice(0, 65) : 'Klik Update untuk pasang otomatis.';
       $('btnInstallUpdate').disabled = false;
@@ -1431,29 +1461,75 @@
       msgEl.textContent = `Tersedia v${info.latest} (terpasang v${state.appVersion}).`;
     } else if (info.status === 'up_to_date') {
       pendingRbzUrl = null;
-      pill.textContent = 'v' + state.appVersion;
-      pill.classList.remove('has-update');
+      qbtn.textContent = '↻ Update';
+      qbtn.classList.remove('has-update');
       banner.classList.add('hidden');
       msgEl.textContent = `Sudah versi terbaru (v${state.appVersion}).`;
     } else if (info.status === 'unconfigured') {
       pendingRbzUrl = null;
-      pill.textContent = 'v' + state.appVersion;
-      pill.classList.remove('has-update');
+      qbtn.textContent = '↻ Update';
+      qbtn.classList.remove('has-update');
       banner.classList.add('hidden');
       msgEl.textContent = 'Tempel link GitHub / Google Drive lalu Simpan.';
     } else if (info.status === 'error') {
-      pill.textContent = 'v' + state.appVersion;
+      qbtn.textContent = '↻ Update';
       msgEl.textContent = info.error || 'Gagal cek update.';
+    }
+  };
+
+  window.onOneClickUpdateStage = function(res) {
+    if (!res) return;
+    const qbtn = $('btnQuickUpdate');
+    const msgEl = $('updateStatusMsg');
+    if (res.current) {
+      state.appVersion = res.current;
+      $('updateVerLabel').textContent = 'v' + state.appVersion;
+    }
+
+    if (res.stage === 'downloading') {
+      qbtn.disabled = true;
+      qbtn.textContent = 'Mengunduh...';
+      msgEl.textContent = res.message;
+      setStatus(res.message, false);
+    } else if (res.stage === 'installed') {
+      qbtn.disabled = false;
+      qbtn.textContent = '↻ Update';
+      qbtn.classList.remove('has-update');
+      pendingRbzUrl = null;
+      $('updateBanner').classList.add('hidden');
+      msgEl.textContent = res.message;
+      setStatus(res.message, false);
+    } else if (res.stage === 'up_to_date') {
+      qbtn.disabled = false;
+      qbtn.textContent = '↻ Update';
+      qbtn.classList.remove('has-update');
+      pendingRbzUrl = null;
+      $('updateBanner').classList.add('hidden');
+      msgEl.textContent = res.message;
+      setStatus(res.message, false);
+    } else if (res.stage === 'unconfigured') {
+      qbtn.disabled = false;
+      qbtn.textContent = '↻ Update';
+      $('updatePanel').classList.remove('hidden');
+      msgEl.textContent = res.message;
+      setStatus(res.message, true);
+    } else {
+      qbtn.disabled = false;
+      qbtn.textContent = pendingRbzUrl ? ('⬇ Update v' + state.appVersion) : '↻ Update';
+      msgEl.textContent = res.message;
+      setStatus(res.message, true);
     }
   };
 
   window.onUpdateInstallResult = function(ok, msg) {
     $('btnInstallUpdate').disabled = false;
     $('btnInstallUpdate').textContent = 'Update';
+    $('btnQuickUpdate').disabled = false;
+    $('btnQuickUpdate').textContent = '↻ Update';
     if (ok) {
       pendingRbzUrl = null;
       $('updateBanner').classList.add('hidden');
-      $('btnUpdateToggle').classList.remove('has-update');
+      $('btnQuickUpdate').classList.remove('has-update');
       $('updateStatusMsg').textContent = msg;
       setStatus(msg, false);
     } else {

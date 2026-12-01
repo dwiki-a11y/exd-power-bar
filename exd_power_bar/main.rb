@@ -103,6 +103,15 @@ module EXDPowerBar
       'vector'
     )
 
+    cmd_update = UI::Command.new('Update EXD Power Bar') { EXDPowerBar::Updater.run_toolbar_update }
+    cmd_update.tooltip = 'EXD Update (1-Klik Update)'
+    cmd_update.status_bar_text = 'Cek & install versi terbaru EXD Power Bar langsung (1-klik).'
+    cmd_update.menu_text = 'Cek & Install Update'
+    u24 = File.join(icons_dir, 'update_24.png')
+    u32 = File.join(icons_dir, 'update_32.png')
+    cmd_update.small_icon = u24 if File.exist?(u24)
+    cmd_update.large_icon = u32 if File.exist?(u32)
+
     sub = UI.menu('Plugins').add_submenu('EXD Power Bar')
     sub.add_item(cmd_main)
     sub.add_separator
@@ -111,6 +120,8 @@ module EXDPowerBar
     sub.add_item(cmd_jpp)
     sub.add_item(cmd_bend)
     sub.add_item(cmd_vec)
+    sub.add_separator
+    sub.add_item(cmd_update)
 
     toolbar = UI::Toolbar.new('EXD Power Bar')
     toolbar.add_item(cmd_main)
@@ -120,6 +131,8 @@ module EXDPowerBar
     toolbar.add_item(cmd_jpp)
     toolbar.add_item(cmd_bend)
     toolbar.add_item(cmd_vec)
+    toolbar.add_separator
+    toolbar.add_item(cmd_update)
     toolbar.restore
 
     file_loaded(__FILE__)
