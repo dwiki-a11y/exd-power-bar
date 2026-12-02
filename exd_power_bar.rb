@@ -2,7 +2,7 @@ require 'sketchup.rb'
 require 'extensions.rb'
 
 module EXDPowerBar
-  VERSION = '1.3.0'.freeze unless defined?(VERSION)
+  VERSION = '1.3.1'.freeze unless defined?(VERSION)
 
   unless file_loaded?(__FILE__)
     ext = SketchupExtension.new('EXD Power Bar', 'exd_power_bar/main')

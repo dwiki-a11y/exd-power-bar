@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
-  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.3.0/EXD_Power_Bar_v1.3.0.rbz",
-  "notes": "EXD Power Bar v1.3.0: redesigned panel in English with a live preview, Round and Bevel merged into one Edges tool, unit set once in the header, options grouped under More options. Fixes: Enter on the Guides tool no longer shows an Edges error, push/pull presets now match the chosen unit."
+  "version": "1.3.1",
+  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.3.1/EXD_Power_Bar_v1.3.1.rbz",
+  "notes": "EXD Power Bar v1.3.1: fixed bevel end-cap holes on curved walls and translated the Update menu text to English."
 }
