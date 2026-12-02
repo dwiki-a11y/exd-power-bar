@@ -148,7 +148,7 @@ module EXDPowerBar
 
     def compute_preview(plan, dist, jpp_mode, vec_axis, borders)
       d = dist.to_f
-      raise 'Jarak Push/Pull tidak boleh 0.' if d.abs < MIN_DIST
+      raise 'Push/pull distance can’t be 0.' if d.abs < MIN_DIST
 
       mode = jpp_mode.to_s
       vdir = resolve_vector_dir(plan, vec_axis)
@@ -519,7 +519,7 @@ module EXDPowerBar
     def restore_jpp(entities, jpp_id)
       owner = entities.parent
       record = fetch_record(owner, jpp_id)
-      raise 'Data modular Joint Push Pull tidak ditemukan.' unless record
+      raise 'Saved push/pull data not found.' unless record
 
       model = Sketchup.active_model
       mats = model.materials
@@ -598,7 +598,7 @@ module EXDPowerBar
     def update_jpp(entities, jpp_id, dist, jpp_mode, finishing, borders, vec_axis, make_group)
       restored_faces = restore_jpp(entities, jpp_id)
       plan = analyze_faces(restored_faces)
-      raise 'Permukaan hasil restorasi tidak dapat diproses ulang.' unless plan
+      raise 'The restored surface can’t be processed again.' unless plan
 
       apply_jpp(entities, plan, dist, jpp_mode, finishing, borders, vec_axis, make_group, existing_jpp_id: jpp_id)
     end

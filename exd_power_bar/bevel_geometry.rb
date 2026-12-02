@@ -337,7 +337,7 @@ module EXDPowerBar
         [pA, pB]
       when 'cove'
         axis = (pA - p0).cross(pB - p0)
-        raise 'Sudut tidak valid untuk cove.' if axis.length < 1.0e-9
+        raise 'This corner can’t take a cove.' if axis.length < 1.0e-9
 
         axis.normalize!
         (0..seg_count).map do |k|
@@ -347,7 +347,7 @@ module EXDPowerBar
         bisec = (inA + inB).normalize
         center = p0.offset(bisec, radius / Math.sin(half))
         axis = (pA - center).cross(pB - center)
-        raise 'Radius terlalu kecil untuk lengkungan.' if axis.length < 1.0e-9
+        raise 'Radius is too small to round this edge.' if axis.length < 1.0e-9
 
         axis.normalize!
         sweep = Math::PI - angle
@@ -359,7 +359,7 @@ module EXDPowerBar
 
     def compute_bevel(plan, radius, segments, style)
       r = radius.to_f
-      raise 'Radius harus lebih besar dari 0.' unless r > MIN_CHORD
+      raise 'Radius must be more than 0.' unless r > MIN_CHORD
       raise "Radius melebihi batas maksimum (#{Sketchup.format_length(plan[:max_radius])})." if r > plan[:max_radius]
 
       style = style.to_s
@@ -399,7 +399,7 @@ module EXDPowerBar
                     [v.position, info[:dir]]
                   end
           pts = rails_by_edge[ed.object_id].map { |line| Geom.intersect_line_plane(line, plane) }
-          raise 'Gagal memproyeksikan ujung bevel ke bidang tutup.' if pts.any?(&:nil?)
+          raise 'Couldn’t project the bevel ends onto the end faces.' if pts.any?(&:nil?)
 
           edge_end_pts[[ed.object_id, v.object_id]] = { pts: pts, cap: cap }
         elsif inc.size == 2
@@ -425,12 +425,12 @@ module EXDPowerBar
         p_end   = edge_end_pts[[eid, info[:v1].object_id]][:pts]
         (0..seg_count).each do |k|
           if p_start[k].distance(p_end[k]) < MIN_CHORD
-            raise 'Segmen terlalu pendek pada sudut ini. Kurangi radius.'
+            raise 'Segments are too short at this corner. Use a smaller radius.'
           end
         end
         (0...seg_count).each do |k|
           if p_start[k].distance(p_start[k + 1]) < MIN_CHORD && p_end[k].distance(p_end[k + 1]) < MIN_CHORD
-            raise 'Segmen terlalu rapat untuk toleransi SketchUp. Kurangi jumlah segmen atau perbesar radius.'
+            raise 'Segments are too small for SketchUp. Use fewer segments or a larger radius.'
           end
         end
       end
@@ -453,7 +453,7 @@ module EXDPowerBar
       f12 = (e1.faces & e2.faces).first
       f23 = (e2.faces & e3.faces).first
       f31 = (e3.faces & e1.faces).first
-      raise 'Sudut 3-arah tidak membentuk 3 bidang tertutup.' unless f12 && f23 && f31
+      raise 'This 3-way corner doesn’t close into 3 faces.' unless f12 && f23 && f31
 
       # Helper to pick rail 0 (Side A) or rail K (Side B) corresponding to a face
       rail_for_face = lambda do |ed, face|
@@ -676,7 +676,7 @@ module EXDPowerBar
         pts1 = end_pts[[eid, info[:v1].object_id]][:pts]
         ra = entities.add_line(pts0.first, pts1.first)
         rb = entities.add_line(pts0.last, pts1.last)
-        raise 'Gagal membuat rail batas bevel.' unless ra && rb
+        raise 'Couldn’t create the bevel boundary edges.' unless ra && rb
 
         rail_a_edges[eid] = ra
         rail_b_edges[eid] = rb
@@ -746,7 +746,7 @@ module EXDPowerBar
         other_pos = ed.other_vertex(v).position
 
         arc_edges = (0...seg_count).map { |k| entities.add_line(pts[k], pts[k + 1]) }
-        raise 'Gagal membuat ujung bevel.' if arc_edges.any?(&:nil?)
+        raise 'Couldn’t create the bevel ends.' if arc_edges.any?(&:nil?)
 
         cap_arcs.concat(arc_edges)
         existed_a = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.first) < 1.0e-3 }
@@ -850,7 +850,7 @@ module EXDPowerBar
         long_edges = [rail_a_edges[eid]]
         (1...seg_count).each do |k|
           me = entities.add_line(pts0[k], pts1[k])
-          raise 'Gagal membuat segmen bevel.' unless me
+          raise 'Couldn’t create the bevel segments.' unless me
 
           mid_edges << me
           long_edges << me
@@ -864,7 +864,7 @@ module EXDPowerBar
         edge_strip = []
         (0...seg_count).each do |k|
           qf = entities.add_face([long_edges[k], ribs_1[k], long_edges[k + 1], ribs_0[k]])
-          raise 'Gagal membentuk bidang bevel.' unless qf
+          raise 'Couldn’t create the bevel faces.' unless qf
 
           edge_strip << qf
         end
@@ -1050,7 +1050,7 @@ module EXDPowerBar
 
     def restore_bevel(entities, bevel_id)
       record = fetch_record(entities, bevel_id)
-      raise 'Data modular bevel tidak ditemukan.' unless record
+      raise 'Saved bevel data not found.' unless record
 
       items = bevel_entities(entities, bevel_id)
       all_bevel_faces = items[:faces]
@@ -1061,7 +1061,6 @@ module EXDPowerBar
 
       orig_pts = record['orig_pts'].map { |a| Geom::Point3d.new(*a) }
       orig_pairs = record['orig_edges']
-      convex = record['convex'] != false
 
       # Snapshot surviving neighboring faces on Side A & Side B before modifying
       fa_map = {}
@@ -1076,9 +1075,9 @@ module EXDPowerBar
       end
 
       # Draw original sharp edges
-      restored_edges = orig_pairs.map do |i0, i1|
+      orig_pairs.each do |i0, i1|
         entities.add_line(orig_pts[i0], orig_pts[i1])
-      end.compact
+      end
 
       # Helper to match each rail edge's endpoints to its original edge endpoints
       find_matching_orig = lambda do |rail_ed|
@@ -1197,7 +1196,7 @@ module EXDPowerBar
     def update_bevel(entities, bevel_id, radius, segments, style)
       restored_edges = restore_bevel(entities, bevel_id)
       plan = analyze_selection(restored_edges)
-      raise 'Geometri hasil restorasi tidak dapat dibevel ulang.' unless plan
+      raise 'The restored geometry can’t be beveled again.' unless plan
 
       apply_bevel(entities, plan, radius, segments, style, existing_bevel_id: bevel_id)
     end

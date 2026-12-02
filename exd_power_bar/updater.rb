@@ -57,7 +57,7 @@ module EXDPowerBar
     def http_get(url, redirects_left = 5, &block)
       norm = normalize_url(url)
       if norm.empty?
-        block.call(false, 'URL sumber update belum diisi.', nil)
+        block.call(false, 'No update source is set.', nil)
         return
       end
 
@@ -79,7 +79,7 @@ module EXDPowerBar
         if code >= 200 && code < 300
           block.call(true, response.body, response)
         else
-          block.call(false, "HTTP #{code} saat mengakses sumber update.", response)
+          block.call(false, "The update server answered HTTP #{code}.", response)
         end
       end
     rescue StandardError => err
@@ -93,7 +93,7 @@ module EXDPowerBar
       if data.is_a?(Hash) && data.key?('tag_name') && data['assets'].is_a?(Array)
         ver = data['tag_name'].to_s.sub(/\Av/i, '')
         rbz_asset = data['assets'].find { |a| a['name'].to_s.downcase.end_with?('.rbz') }
-        raise 'Release GitHub tidak memiliki file .rbz.' unless rbz_asset
+        raise 'The GitHub release has no .rbz file.' unless rbz_asset
 
         return {
           version: ver,
@@ -111,7 +111,7 @@ module EXDPowerBar
         }
       end
 
-      raise 'Format version.json tidak dikenali.'
+      raise 'version.json isn’t in a known format.'
     end
 
     def check_for_update(force: false, &callback)
@@ -173,14 +173,14 @@ module EXDPowerBar
 
         if res.is_a?(Net::HTTPRedirection)
           loc = res['location']
-          raise 'Redirect tidak memiliki URL tujuan.' unless loc && !loc.empty?
+          raise 'A redirect had no target URL.' unless loc && !loc.empty?
 
           current_url = URI.join(uri, loc).to_s
           next
         end
 
         unless res.is_a?(Net::HTTPSuccess)
-          raise "HTTP #{res.code} saat mengunduh paket .rbz."
+          raise "Download failed with HTTP #{res.code}."
         end
 
         raw = res.body.to_s.b
@@ -193,13 +193,13 @@ module EXDPowerBar
         raise "Bukan .rbz valid (HTTP #{res.code}, #{raw.bytesize} bytes, head=#{sample})."
       end
 
-      raise 'Terlalu banyak redirect saat mengunduh .rbz.'
+      raise 'Too many redirects while downloading.'
     end
 
     def download_and_install(rbz_url, &callback)
       norm = rbz_url.to_s.strip
       if norm.empty?
-        callback.call(false, 'Link file .rbz tidak valid.') if callback
+        callback.call(false, 'The .rbz link isn’t valid.') if callback
         return
       end
 
@@ -211,9 +211,9 @@ module EXDPowerBar
           EXDPowerBar.reload
           @cached_info = nil
           new_ver = current_version
-          callback.call(true, "EXD Power Bar berhasil diupdate ke v#{new_ver}! Tutup & buka kembali panel.") if callback
+          callback.call(true, "Updated to v#{new_ver}. Close and reopen the panel to finish.") if callback
         rescue StandardError => err
-          callback.call(false, "Gagal update: #{err.message}") if callback
+          callback.call(false, "Update failed: #{err.message}") if callback
         ensure
           File.delete(tmp_rbz) if File.exist?(tmp_rbz) rescue nil
         end
@@ -229,7 +229,7 @@ module EXDPowerBar
               stage: :downloading,
               current: res[:current],
               latest: res[:latest],
-              message: "Mengunduh & memasang v#{res[:latest]}..."
+              message: "Downloading and installing v#{res[:latest]}"
             )
           end
           download_and_install(res[:rbz_url]) do |ok, msg|
@@ -249,7 +249,7 @@ module EXDPowerBar
               stage: :up_to_date,
               current: res[:current],
               latest: res[:latest],
-              message: "EXD Power Bar sudah versi terbaru (v#{res[:current]})."
+              message: "You have the latest version (v#{res[:current]})."
             )
           end
         when :unconfigured
@@ -257,7 +257,7 @@ module EXDPowerBar
             callback.call(
               stage: :unconfigured,
               current: res[:current],
-              message: 'Endpoint GitHub Releases belum dikonfigurasi.'
+              message: 'No update source is set.'
             )
           end
         else
@@ -265,7 +265,7 @@ module EXDPowerBar
             callback.call(
               stage: :error,
               current: res[:current],
-              message: res[:error] || 'Gagal mengecek pembaruan.'
+              message: res[:error] || 'Couldn’t check for updates.'
             )
           end
         end
@@ -273,7 +273,7 @@ module EXDPowerBar
     end
 
     def run_toolbar_update
-      Sketchup.status_text = 'EXD Power Bar: Mengecek update...'
+      Sketchup.status_text = 'EXD Power Bar: checking for updates'
       one_click_update do |res|
         case res[:stage]
         when :downloading

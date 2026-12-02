@@ -2,6 +2,8 @@
 
 Plugin SketchUp modular terpadu dengan satu toolbar dan panel kontrol modern (`UI::HtmlDialog`):
 
+Sejak v1.3.0 panel memakai bahasa Inggris dan tab Round + Bevel digabung jadi satu tool **Edges** (pilihan *Corner* = Round, *Edges & loops* = Bevel).
+
 1. **Round** — Melengkungkan sudut garis edge 3D/2D (`Round`, `Chamfer`, `Cove`) secara parametrik.
 2. **Bevel** — Membulatkan/bevel tepi keliling, loop kurva, face, maupun seluruh sisi objek 3D dengan sudut 3-arah.
 3. **Push Pull (JPP)** — *Joint Push Pull* untuk menebalkan atau mendorong banyak `face` maupun permukaan lengkung (`Joint`, `Vector`, `Normal`, `Follow`).
@@ -14,7 +16,7 @@ Plugin SketchUp modular terpadu dengan satu toolbar dan panel kontrol modern (`U
 ## Cara Install di SketchUp (2022 – 2027)
 
 ### Cara 1: File `.rbz` (Disarankan)
-1. Unduh file `EXD_Power_Bar_v1.0.0.rbz` dari halaman **Releases** repository ini (atau buat sendiri lewat `python scripts/build_rbz.py`).
+1. Unduh file `EXD_Power_Bar_v1.3.0.rbz` dari halaman **Releases** repository ini (atau buat sendiri lewat `python scripts/build_rbz.py`).
 2. Buka SketchUp → **Extensions → Extension Manager**.
 3. Klik **Install Extension…** dan pilih file `.rbz`.
 

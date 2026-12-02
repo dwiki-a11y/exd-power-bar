@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
-  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.2.1/EXD_Power_Bar_v1.2.1.rbz",
-  "notes": "EXD Power Bar v1.2.1: Perbaikan bolong pada Bevel & Round sudut dalam (concave / T-step), perbaikan Mode Per Edge & seleksi edge baru di Select Tool, perbaikan arah offset Dimensi Per Edge, serta peningkatan stabilitas panel standby & Reset Tajam."
+  "version": "1.3.0",
+  "rbz_url": "https://github.com/dwiki-a11y/exd-power-bar/releases/download/v1.3.0/EXD_Power_Bar_v1.3.0.rbz",
+  "notes": "EXD Power Bar v1.3.0: redesigned panel in English with a live preview, Round and Bevel merged into one Edges tool, unit set once in the header, options grouped under More options. Fixes: Enter on the Guides tool no longer shows an Edges error, push/pull presets now match the chosen unit."
 }

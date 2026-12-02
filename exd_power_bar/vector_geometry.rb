@@ -377,7 +377,7 @@ module EXDPowerBar
     def parse_svg_string(svg_text, curve_segs = 12)
       doc = REXML::Document.new(svg_text)
       root = doc.root
-      raise 'File SVG tidak valid (tidak memiliki elemen root).' unless root
+      raise 'This SVG file isn’t valid.' unless root
 
       defs = {}
       root.elements.each('.//*[@id]') do |el|
@@ -694,7 +694,7 @@ module EXDPowerBar
     end
 
     def load_file(path, page = 1, curve_segs = 12, threshold: 128, invert: false)
-      raise 'File tidak ditemukan.' unless path && File.exist?(path)
+      raise 'File not found.' unless path && File.exist?(path)
 
       ext = File.extname(path).downcase
       res = case ext
@@ -712,10 +712,10 @@ module EXDPowerBar
             when '.png', '.jpg', '.jpeg', '.bmp'
               RasterTracer.trace_image(path, threshold: threshold, invert: invert, smooth_level: curve_segs)
             else
-              raise 'Format tidak didukung. Pilih file .svg, .pdf, .ai, .png, atau .jpg.'
+              raise 'That file type isn’t supported. Use SVG, PDF, AI, PNG or JPG.'
             end
 
-      raise 'Tidak ada garis/vektor yang ditemukan di file ini.' if res[:paths].empty?
+      raise 'No lines or shapes found in this file.' if res[:paths].empty?
 
       res[:path] = path
       res[:ext] = ext
@@ -934,12 +934,12 @@ module EXDPowerBar
     end
 
     def build_group(entities, parsed, target_width_inch, extrude_inch, stroke_w_inch, mode_3d, existing_vec_id: nil, existing_group: nil)
-      raise 'Tidak ada path vektor yang dapat dibuat.' if parsed[:paths].empty?
+      raise 'There are no paths to build.' if parsed[:paths].empty?
 
       vec_id = existing_vec_id || "dv_#{(Time.now.to_f * 1000).to_i}_#{rand(100_000)}"
       mode = mode_3d.to_s
       polys = scaled_polylines(parsed, target_width_inch, mode, stroke_w_inch)
-      raise 'Geometri hasil skala terlalu kecil.' if polys.empty?
+      raise 'The shapes are too small at this size.' if polys.empty?
 
       if existing_group && existing_group.valid?
         grp = existing_group

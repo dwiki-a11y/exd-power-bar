@@ -374,11 +374,11 @@ module EXDPowerBar
       return nil unless model && model.valid?
 
       default_name = "EXD Scene #{model.pages.size + 1}"
-      res = UI.inputbox(['Nama Scene:'], [default_name], 'Simpan Scene Komposisi (EXD)')
+      res = UI.inputbox(['Scene name:'], [default_name], 'Save scene (EXD Guides)')
       return nil unless res && !res[0].to_s.strip.empty?
 
       name = res[0].to_s.strip
-      model.start_operation('Tambah Scene EXD', true)
+      model.start_operation('Add EXD scene', true)
       page = model.pages.add(name)
       model.commit_operation
       page ? page.name : name

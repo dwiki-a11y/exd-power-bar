@@ -8,13 +8,13 @@ module EXDPowerBar
     MIN_SPEC_AREA = 4.5
 
     def trace_image(path, threshold: 128, invert: false, smooth_level: 10)
-      raise 'File gambar tidak ditemukan.' unless path && File.exist?(path)
+      raise 'Image file not found.' unless path && File.exist?(path)
 
       rep = Sketchup::ImageRep.new
       rep.load_file(path)
       img_w = rep.width.to_i
       img_h = rep.height.to_i
-      raise 'Gagal membaca ukuran gambar.' if img_w < 2 || img_h < 2
+      raise 'Couldn’t read the image size.' if img_w < 2 || img_h < 2
 
       scale = [MAX_GRID_DIM.to_f / [img_w, img_h].max, 1.0].min
       gw = [(img_w * scale).round, 8].max
@@ -67,7 +67,7 @@ module EXDPowerBar
       end
 
       loops = marching_squares_loops(field, pw, ph)
-      raise 'Tidak ada bentuk/kontras yang terdeteksi. Coba ubah Ambang Warna atau centang Balik Warna.' if loops.empty?
+      raise 'No shapes found. Try another trace threshold or trace the light areas.' if loops.empty?
 
       px_to_mm = (25.4 / 96.0) * (img_w.to_f / gw.to_f)
       eps = smooth_level.to_i <= 6 ? 0.45 : (smooth_level.to_i >= 15 ? 0.72 : 0.58)
@@ -90,7 +90,7 @@ module EXDPowerBar
         raw_paths << { pts: shifted, closed: true, filled: true, stroked: false, stroke_w: 1.0 }
       end
 
-      raise 'Bentuk terlalu kecil setelah penyaringan noise. Coba ubah Ambang Warna.' if raw_paths.empty?
+      raise 'Shapes are too small after noise cleanup. Try another trace threshold.' if raw_paths.empty?
 
       norm = VectorGeometry.normalize_vector_paths(raw_paths, px_to_mm, flip_y: false)
       norm.merge(

@@ -1,2262 +1,1366 @@
-<!doctype html>
-<html lang="id">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EXD Power Bar</title>
 <style>
   :root {
-    --bg: #12151c;
-    --card: #191d27;
-    --card-2: #212734;
-    --input-bg: #0e1117;
-    --border: #2c3547;
-    --input-border: #586682;
-    --text: #edf2f7;
-    --muted: #94a3b8;
-    --accent: #1d4ed8;
-    --accent-hover: #1e40af;
-    --cyan: #38bdf8;
-    --green: #6ee7b7;
-    --red: #fca5a5;
+    --bg: #141415;
+    --deep: #0f0f10;
+    --card: #19191b;
+    --raised: #232325;
+    --line: rgba(237, 237, 237, 0.08);
+    --line-strong: rgba(237, 237, 237, 0.18);
+    --text: #ededed;
+    --text-2: #a1a1a6;
+    --muted: #85858b;
+    --accent: #4fb3e8;
+    --ok: #4cc38a;
+    --bad: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mono: "Cascadia Mono", "SF Mono", Consolas, "Roboto Mono", monospace;
   }
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0;
-    background: var(--bg); color: var(--text);
-    font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-    user-select: none;
-  }
-  button:focus-visible, input:focus-visible, select:focus-visible {
-    outline: 2px solid var(--cyan);
-    outline-offset: 1px;
-  }
-  .wrap { display: flex; flex-direction: column; min-height: 100vh; padding: 12px 14px 14px; gap: 10px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 2px; }
-  .brand { display: flex; align-items: center; gap: 9px; }
-  .brand img { height: 22px; width: 60px; display: block; object-fit: contain; }
-  .brand h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -0.15px; }
-  .badge {
-    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 4px;
-    border: 1px solid var(--border); border-left: 3px solid var(--muted);
-    background: var(--card); color: var(--muted); white-space: nowrap;
-  }
-  .badge.create { color: var(--cyan); border-color: rgba(56,189,248,.3); border-left-color: var(--cyan); background: rgba(56,189,248,.08); }
-  .badge.edit { color: var(--green); border-color: rgba(110,231,183,.3); border-left-color: var(--green); background: rgba(110,231,183,.08); }
-
-  .main-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 3px;
-    background: var(--input-bg);
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-  }
-  .main-tabs button {
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-    padding: 7px 4px;
-    border-radius: 5px;
-    cursor: pointer;
-    transition: background .12s, color .12s;
-    text-align: center;
-    white-space: nowrap;
-  }
-  .main-tabs button:hover:not(.active) {
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.03);
-  }
-  .main-tabs button.active {
-    background: #232a38;
-    color: #ffffff;
-    font-weight: 700;
-    box-shadow: inset 0 -2px 0 var(--cyan);
-  }
-
-  .header-right { display: flex; align-items: center; gap: 6px; }
-  .update-btn-hdr {
-    border: 1px solid var(--border);
-    background: var(--card-2);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font: inherit;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background .12s, border-color .12s;
-  }
-  .update-btn-hdr:hover:not(:disabled) {
-    border-color: var(--input-border);
-    background: #293142;
-  }
-  .update-btn-hdr:disabled { opacity: .6; cursor: wait; }
-  .update-btn-hdr.has-update {
-    border-color: rgba(110, 231, 183, .65);
-    background: rgba(16, 185, 129, .18);
-    color: var(--green);
-  }
-  .update-banner {
-    background: rgba(16, 185, 129, .1);
-    border: 1px solid rgba(110, 231, 183, .4);
-    border-left: 3px solid var(--green);
-    border-radius: 8px;
-    padding: 8px 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 11.5px;
-  }
-  .update-banner strong { color: var(--green); display: block; font-size: 12px; }
-  .update-banner span { color: var(--text); font-size: 11px; }
-
-  .preview-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
-  .preview-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; gap: 8px; }
-  .preview-meta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  svg#plot { display: block; width: 100%; height: 92px; background: var(--input-bg); border-radius: 6px; border: 1px solid var(--border); }
-
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }
-  .row-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
-  .row-head span.sub { font-weight: 400; font-size: 11px; color: var(--muted); }
-
-  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--input-bg); padding: 3px; border-radius: 6px; border: 1px solid var(--border); }
-  .segmented.two { grid-template-columns: repeat(2, 1fr); }
-  .segmented.four { grid-template-columns: repeat(4, 1fr); }
-  .segmented button {
-    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600;
-    padding: 6px 4px; border-radius: 4px; cursor: pointer; transition: background .12s, color .12s;
-  }
-  .segmented button:hover:not(.active) { color: var(--text); }
-  .segmented button.active { background: var(--accent); color: #ffffff; }
-
-  .input-row { display: flex; gap: 6px; align-items: center; }
-  input[type="number"], select {
-    background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text);
-    border-radius: 5px; padding: 6px 8px; font: inherit; font-size: 13px;
-  }
-  input[type="number"]:focus, select:focus { border-color: var(--cyan); }
-  input[type="number"] { flex: 1; min-width: 0; }
-  select { width: 72px; }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; margin: 2px 0; }
-  input:disabled { opacity: .45; cursor: not-allowed; }
-
-  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
-  .chip { background: var(--card-2); border: 1px solid var(--border); color: var(--muted); border-radius: 5px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
-  .chip:hover:not(:disabled) { border-color: var(--input-border); color: var(--text); }
-  .chip:disabled { opacity: .4; cursor: not-allowed; }
-
-  .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
-  .toggle-row input { accent-color: var(--cyan); cursor: pointer; width: 14px; height: 14px; }
-
-  .file-btn {
-    width: 100%;
-    border: 1.5px dashed var(--input-border);
-    background: var(--input-bg);
-    color: var(--text);
-    border-radius: 6px;
-    padding: 10px 12px;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    transition: background .12s, border-color .12s;
-  }
-  .file-btn small { font-size: 11px; font-weight: 400; color: var(--muted); }
-  .file-btn:hover { border-color: var(--cyan); background: #151a24; }
-  .file-btn.drag-over {
-    border-style: solid;
-    border-color: var(--cyan);
-    background: rgba(56, 189, 248, 0.14);
-    color: #ffffff;
-  }
-  .file-btn.drag-over small { color: var(--text); }
-
-  .status { min-height: 20px; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
-  .status.error { color: var(--red); border-left: 2px solid var(--red); padding-left: 7px; }
-  .status.error::before { content: "[!] "; font-weight: 700; }
-  .status.ok { color: var(--text); }
-
-  .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
-  .btn { border: 0; border-radius: 6px; padding: 9px 12px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-  .btn-primary { flex: 1; background: var(--accent); color: #ffffff; }
-  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-  .btn-primary:disabled { background: var(--card-2); color: var(--muted); opacity: .65; cursor: not-allowed; }
-  .btn-secondary { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
-  .btn-secondary:hover:not(:disabled) { border-color: var(--input-border); }
-  .btn-danger { background: rgba(248,113,113,.12); border: 1px solid rgba(252,165,165,.4); color: var(--red); }
-  .btn-danger:hover:not(:disabled) { background: rgba(248,113,113,.2); }
-  .hidden { display: none !important; }
-  .col-stack { display: flex; flex-direction: column; gap: 10px; }
-
-  /* Dual UI Mode: Simple vs Lengkap */
-  .ui-mode-switch {
-    display: inline-grid;
-    grid-template-columns: 1fr 1fr;
+  html, body { height: 100%; }
+  body {
+    margin: 0;
     background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    padding: 2px;
-    gap: 2px;
-  }
-  .ui-mode-switch button {
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 3px 7px;
-    border-radius: 3px;
-    cursor: pointer;
-  }
-  .ui-mode-switch button.active {
-    background: var(--accent);
-    color: #ffffff;
-  }
-  .simple-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 7px 10px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    font-size: 11.5px;
-  }
-  .simple-bar-text {
-    color: var(--cyan);
-    font-weight: 600;
+    color: var(--text);
+    font: 400 13px/1.4 "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .simple-bar-sub {
-    color: var(--muted);
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
-  body.ui-simple .adv-only,
-  body.ui-simple .preview-box { display: none !important; }
-  body:not(.ui-simple) .simple-bar,
-  body:not(.ui-simple) .simple-only { display: none !important; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease), opacity 140ms var(--ease); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  .app { height: 100%; display: flex; flex-direction: column; }
+
+  /* Header */
+  header { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 12px 0 16px; flex: none; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand img { height: 16px; width: auto; display: block; }
+  .brand span { font-size: 13px; color: var(--muted); }
+  .head-r { display: flex; align-items: center; gap: 4px; }
+  .unit-sel { height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text-2); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .unit-sel:hover { color: var(--text); }
+  .icon-btn { position: relative; width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text-2); }
+  .icon-btn:hover { color: var(--text); background: var(--raised); }
+  .icon-btn:disabled { opacity: 0.5; cursor: default; }
+  .dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
+
+  .upd-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 12px; color: var(--text-2); flex: none; }
+  .upd-strip strong { font-weight: 500; color: var(--text); }
+
+  /* Tool bar */
+  .tools { display: flex; gap: 2px; padding: 0 8px 8px; border-bottom: 1px solid var(--line); flex: none; }
+  .tool { flex: 1; min-width: 0; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .tool:hover { color: var(--text); }
+  .tool.on { background: var(--raised); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .tool-sep { width: 1px; margin: 12px 2px; background: var(--line); flex: none; }
+
+  /* Stage (live preview) */
+  .stage-wrap { padding: 12px 12px 0; flex: none; }
+  .stage-card { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .stage { display: block; width: 100%; height: 128px; background: var(--deep); transition: opacity 200ms var(--ease); }
+  .stage.idle { opacity: 0.4; }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 8px 8px 12px; border-top: 1px solid var(--line); }
+  .status-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .st-title { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-title.idle { color: var(--text-2); }
+  .st-hint { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .msg { margin: 8px 12px 0; padding: 8px 12px; border-radius: 8px; font-size: 12px; line-height: 16px; background: var(--card); border: 1px solid var(--line); color: var(--text-2); flex: none; }
+  .msg.ok { color: var(--ok); }
+  .msg.bad { color: #f2a0a3; border-color: rgba(229, 72, 77, 0.35); }
+
+  /* Body */
+  .body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 12px; }
+  .body::-webkit-scrollbar { width: 8px; }
+  .body::-webkit-scrollbar-thumb { background: var(--raised); border-radius: 4px; }
+  .panel { display: flex; flex-direction: column; gap: 20px; }
+  .sec { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text); }
+  .row small { font-size: 12px; font-weight: 400; color: var(--muted); text-align: right; }
+  .note { margin: 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+
+  .seg { display: flex; gap: 2px; padding: 2px; background: var(--deep); border: 1px solid var(--line); border-radius: 10px; }
+  .seg button { flex: 1; min-width: 0; min-height: 32px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font-size: 12px; font-weight: 500; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--raised); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .seg.tall button { min-height: 52px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--text-2); font-family: var(--mono); font-size: 12px; }
+  .chip.txt { font-family: inherit; }
+  .chip:hover { color: var(--text); }
+  .chip.on { background: var(--raised); border-color: var(--line-strong); color: var(--text); }
+  .chip:disabled { opacity: 0.4; cursor: default; }
+
+  .field { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 12px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; }
+  .field:focus-within { border-color: rgba(79, 179, 232, 0.6); }
+  .field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font-family: var(--mono); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; user-select: text; }
+  .field input::-webkit-inner-spin-button { display: none; }
+  .field .u { padding-right: 4px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .step { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: var(--card); color: var(--text-2); font-size: 15px; }
+  .step:hover { background: var(--raised); color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+  input[type=range] { width: 100%; margin: 0; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  .more { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 36px; padding: 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text-2); font-size: 12px; font-weight: 500; }
+  .more:hover { color: var(--text); }
+  .more .num { font-size: 13px; }
+
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+  .chk input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .chk:hover { color: var(--text); }
+  .chk-row { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  .btn2 { height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .btn2:hover { color: var(--text); background: var(--raised); }
+  .btn2:disabled { opacity: 0.4; cursor: default; }
+  .btn2.danger { color: #f2a0a3; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .drop { width: 100%; min-height: 56px; padding: 8px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--deep); color: var(--text); font-size: 12px; font-weight: 500; }
+  .drop small { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .drop:hover, .drop.over { border-color: var(--accent); }
+
+  /* Footer */
+  footer { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  .actions { display: flex; gap: 8px; }
+  .go { flex: 1; height: 40px; border: 0; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 500; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+  .go:hover { background: #ffffff; }
+  .go:disabled { background: var(--card); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); cursor: not-allowed; }
+  .actions .btn2 { height: 40px; border-radius: 8px; }
+  .keys { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); }
+  .keys span { display: flex; align-items: center; gap: 4px; }
+  .key { display: inline-flex; align-items: center; height: 18px; padding: 0 4px; border: 1px solid rgba(237, 237, 237, 0.12); border-bottom-width: 2px; border-radius: 4px; color: var(--text-2); font-family: var(--mono); font-size: 11px; }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="app">
   <header>
     <div class="brand">
-      <img src="icons/exd_logo.png" alt="EXD" width="60" height="22" fetchpriority="high">
-      <h1>EXD Power Bar</h1>
+      <img src="icons/exd_logo.png" alt="EXD">
+      <span>Power Bar</span>
     </div>
-    <div class="header-right">
-      <div class="ui-mode-switch" id="uiModeSwitch" role="group" aria-label="Mode Tampilan Panel">
-        <button type="button" data-uimode="simple">Simple</button>
-        <button type="button" data-uimode="full" class="active">Lengkap</button>
-      </div>
-      <button id="btnQuickUpdate" type="button" class="update-btn-hdr" title="1-Klik cek &amp; pasang update terbaru dari GitHub">↻ Update</button>
-      <span id="modeBadge" class="badge">Klik Edge</span>
+    <div class="head-r">
+      <select id="unitSel" class="unit-sel" aria-label="Units">
+        <option value="mm">mm</option>
+        <option value="cm">cm</option>
+        <option value="m">m</option>
+        <option value="inch">in</option>
+      </select>
+      <button id="btnUpdate" type="button" class="icon-btn" aria-label="Check for updates" title="Check for updates">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v5h-5"></path></svg>
+        <span id="updDot" class="dot hidden"></span>
+      </button>
     </div>
   </header>
 
-  <div id="updateBanner" class="update-banner hidden">
-    <div>
-      <strong id="updateBannerTitle">Update Tersedia!</strong>
-      <span id="updateBannerNote">Versi terbaru siap dipasang.</span>
-    </div>
-    <button id="btnInstallUpdate" type="button" class="btn btn-primary" style="flex:0;padding:6px 10px;font-size:11px;white-space:nowrap">Update</button>
+  <div id="updStrip" class="upd-strip hidden">
+    <span><strong id="updTitle">Update available</strong> <span id="updNote"></span></span>
+    <button id="btnInstall" type="button" class="btn2">Install</button>
   </div>
 
-  <nav class="main-tabs" id="mainTabs" role="tablist" aria-label="Mode EXD Power Bar">
-    <button type="button" role="tab" aria-selected="true" data-tab="round" class="active">Round</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="bevel">Bevel</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="jpp">Push Pull</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="vector">Vector 3D</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="bend">Bend</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="dim">Dimensi</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="guides">Guides</button>
+  <nav class="tools" id="tools" aria-label="Tools">
+    <button type="button" class="tool" data-tool="edges" title="Round, chamfer or cove edges and corners">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-8a7 7 0 0 1 7-7h8"></path></svg>Edges</button>
+    <button type="button" class="tool" data-tool="jpp" title="Push or thicken flat and curved faces">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15h16v5H4z"></path><path d="M12 12V3M8 7l4-4 4 4"></path></svg>Push/Pull</button>
+    <button type="button" class="tool" data-tool="bend" title="Bend a group or component">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 19c5 0 7-2 9-7s4-7 9-7"></path></svg>Bend</button>
+    <span class="tool-sep"></span>
+    <button type="button" class="tool" data-tool="vector" title="Turn SVG, PDF, AI, PNG or JPG into 3D">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"></path><path d="M4 19h16"></path></svg>Import</button>
+    <button type="button" class="tool" data-tool="dim" title="Add dimensions automatically">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 9h18M3 6v6M21 6v6M7 16h10"></path></svg>Measure</button>
+    <button type="button" class="tool" data-tool="guides" title="Composition guides and camera frame">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M9 5v14M15 5v14M3 10h18M3 14h18"></path></svg>Guides</button>
   </nav>
 
-  <section class="preview-box">
-    <div class="preview-meta">
-      <span id="targetInfo">Belum ada target dipilih</span>
-      <span id="metaRight"></span>
-    </div>
-    <svg id="plot" viewBox="0 0 320 92" aria-label="Pratinjau profil"></svg>
-  </section>
-
-  <div id="simpleBar" class="simple-bar">
-    <span id="simpleBarText" class="simple-bar-text">● Belum ada target dipilih</span>
-    <span id="simpleBarSub" class="simple-bar-sub">Mode Simple</span>
-  </div>
-
-  <!-- ROUND & BEVEL PANELS -->
-  <div id="edgePanels" class="col-stack">
-    <div class="card">
-      <div id="bevelPickWrap" class="col-stack hidden adv-only">
-        <div class="row-head">
-          <span>Mode Pilih Klik</span>
-          <span class="sub">Double-klik = Loop</span>
+  <div class="stage-wrap">
+    <div class="stage-card">
+      <svg id="plot" class="stage" viewBox="0 0 314 128" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="status">
+        <div class="status-text">
+          <span id="stTitle" class="st-title"></span>
+          <span id="stHint" class="st-hint"></span>
         </div>
-        <div class="segmented two" id="pickTabs">
-          <button type="button" data-pick="loop" class="active">Auto Loop / Kurva</button>
-          <button type="button" data-pick="edge">Per Edge</button>
-        </div>
-      </div>
-
-      <div class="row-head">
-        <span id="styleTitle">Tipe Lengkungan</span>
-        <span class="sub" id="cornerType"></span>
-      </div>
-      <div class="segmented" id="styleTabs">
-        <button type="button" data-style="fillet" class="active">Round</button>
-        <button type="button" data-style="chamfer" id="midStyleBtn">Chamfer</button>
-        <button type="button" data-style="cove">Cove</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row-head">
-        <span id="radiusTitle">Radius</span>
-        <span class="sub" id="maxInfo">Maks: —</span>
-      </div>
-      <div class="input-row">
-        <input id="radiusNum" type="number" min="0.1" step="any" value="10">
-        <select id="unitSel">
-          <option value="mm">mm</option>
-          <option value="cm">cm</option>
-          <option value="m">m</option>
-          <option value="inch">inch</option>
-        </select>
-      </div>
-      <input id="radiusRange" type="range" min="0.5" max="100" step="0.5" value="10">
-      <div class="chips adv-only" id="radiusPresets">
-        <button type="button" class="chip" data-pct="0.1">10%</button>
-        <button type="button" class="chip" data-pct="0.25">25%</button>
-        <button type="button" class="chip" data-pct="0.5">50%</button>
-        <button type="button" class="chip" data-pct="0.75">75%</button>
-      </div>
-
-      <div class="row-head" style="margin-top:2px">
-        <span>Segmen (Kehalusan)</span>
-        <span class="sub" id="segLabel">12 seg</span>
-      </div>
-      <div class="input-row adv-only">
-        <input id="segNum" type="number" min="2" max="64" step="1" value="12">
-        <input id="segRange" type="range" min="2" max="48" step="1" value="12" style="flex:2">
-      </div>
-      <div class="chips" id="segPresets">
-        <button type="button" class="chip" data-seg="6">6</button>
-        <button type="button" class="chip" data-seg="8">8</button>
-        <button type="button" class="chip" data-seg="12">12</button>
-        <button type="button" class="chip" data-seg="18">18</button>
-        <button type="button" class="chip" data-seg="24">24</button>
+        <button id="btnClear" type="button" class="btn2 hidden">Clear</button>
+        <label id="gSwitch" class="chk hidden" style="color: var(--text)"><input type="checkbox" data-g="enabled">Show</label>
       </div>
     </div>
   </div>
 
-  <!-- JOINT PUSH PULL PANEL -->
-  <div id="jppPanels" class="col-stack hidden">
-    <div class="card">
-      <div class="row-head">
-        <span>Mode Push Pull</span>
-        <span class="sub" id="jppModeDesc">Lengkung Menyatu</span>
-      </div>
-      <div class="segmented four" id="jppModeTabs">
-        <button type="button" data-jmode="joint" class="active">Joint</button>
-        <button type="button" data-jmode="vector">Vector</button>
-        <button type="button" data-jmode="normal">Normal</button>
-        <button type="button" data-jmode="follow">Follow</button>
-      </div>
+  <div id="msg" class="msg hidden" role="status"></div>
 
-      <div id="jppVecWrap" class="col-stack hidden">
-        <div class="row-head"><span>Arah Vektor</span></div>
-        <div class="segmented four" id="jppVecTabs">
-          <button type="button" data-vax="auto" class="active">Auto</button>
-          <button type="button" data-vax="z">Biru (Z)</button>
-          <button type="button" data-vax="x">Merah (X)</button>
-          <button type="button" data-vax="y">Hijau (Y)</button>
+  <main class="body" id="body">
+
+    <!-- EDGES (round + bevel) -->
+    <section class="panel" id="p-edges">
+      <div class="sec">
+        <div class="row">Works on</div>
+        <div class="seg" id="edgeTarget">
+          <button type="button" data-tabpick="round">Corner</button>
+          <button type="button" data-tabpick="bevel">Edges &amp; loops</button>
+        </div>
+        <p class="note" id="edgeNote"></p>
+      </div>
+      <div class="sec">
+        <div class="row">Profile</div>
+        <div class="seg tall">
+          <button type="button" data-key="style" data-v="fillet"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7a8 8 0 0 1 8-8h6"></path></svg>Round</button>
+          <button type="button" data-key="style" data-v="chamfer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8l7-7h7"></path></svg>Chamfer</button>
+          <button type="button" data-key="style" data-v="cove"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7a8 8 0 0 0 8-8h6"></path></svg>Cove</button>
         </div>
       </div>
-    </div>
+      <div class="sec">
+        <div class="row">Radius<small id="maxInfo"></small></div>
+        <div class="field">
+          <input type="number" data-key="radius" min="0" step="any" aria-label="Radius">
+          <span class="u" data-unit></span>
+          <button type="button" class="step" data-stepkey="radius" data-dir="-1" aria-label="Decrease radius">−</button>
+          <button type="button" class="step" data-stepkey="radius" data-dir="1" aria-label="Increase radius">+</button>
+        </div>
+        <input type="range" data-key="radius" id="radiusRange" aria-label="Radius slider">
+        <div class="chips" id="radiusPct">
+          <button type="button" class="chip" data-pct="0.1">10%</button>
+          <button type="button" class="chip" data-pct="0.25">25%</button>
+          <button type="button" class="chip" data-pct="0.5">50%</button>
+          <button type="button" class="chip" data-pct="0.75">75%</button>
+          <span class="note" style="align-self: center; margin-left: 4px">of the largest radius that fits</span>
+        </div>
+      </div>
+      <div class="sec" id="segSec">
+        <div class="row">Segments<small>More is smoother and heavier</small></div>
+        <div class="chips">
+          <button type="button" class="chip" data-key="segments" data-v="4" data-num>4</button>
+          <button type="button" class="chip" data-key="segments" data-v="6" data-num>6</button>
+          <button type="button" class="chip" data-key="segments" data-v="8" data-num>8</button>
+          <button type="button" class="chip" data-key="segments" data-v="12" data-num>12</button>
+          <button type="button" class="chip" data-key="segments" data-v="16" data-num>16</button>
+          <button type="button" class="chip" data-key="segments" data-v="24" data-num>24</button>
+          <button type="button" class="chip" data-key="segments" data-v="32" data-num>32</button>
+        </div>
+      </div>
+      <button type="button" class="more" data-more="edges"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="edges">
+        <div class="row">Exact segments</div>
+        <div class="field"><input type="number" data-key="segments" data-int min="2" max="64" step="1" aria-label="Segments"><span class="u">seg</span></div>
+        <div id="pickSec" class="sec">
+          <div class="row">One click selects<small>Double-click always takes the loop</small></div>
+          <div class="seg">
+            <button type="button" data-key="pickMode" data-v="loop">Whole loop</button>
+            <button type="button" data-key="pickMode" data-v="edge">Single edge</button>
+          </div>
+        </div>
+        <label class="chk"><input type="checkbox" data-live>Update the model while I change values</label>
+      </div>
+    </section>
 
-    <div class="card">
-      <div class="row-head">
-        <span>Jarak / Ketebalan</span>
-        <span class="sub">Bisa negatif (−) untuk ke dalam</span>
+    <!-- PUSH/PULL -->
+    <section class="panel hidden" id="p-jpp">
+      <div class="sec">
+        <div class="row">Distance<small>Negative goes inward</small></div>
+        <div class="field">
+          <input type="number" data-key="jppDist" step="any" aria-label="Distance">
+          <span class="u" data-unit></span>
+          <button type="button" class="step" data-stepkey="jppDist" data-dir="-1" aria-label="Decrease distance">−</button>
+          <button type="button" class="step" data-stepkey="jppDist" data-dir="1" aria-label="Increase distance">+</button>
+        </div>
+        <input type="range" data-key="jppDist" id="jppRange" aria-label="Distance slider">
+        <div class="chips" id="jppChips"></div>
       </div>
-      <div class="input-row">
-        <input id="jppDistNum" type="number" step="any" value="20">
-        <select id="jppUnitSel">
-          <option value="mm">mm</option>
-          <option value="cm">cm</option>
-          <option value="m">m</option>
-          <option value="inch">inch</option>
-        </select>
+      <div class="sec">
+        <div class="row">Direction</div>
+        <div class="seg">
+          <button type="button" data-key="jppMode" data-v="joint">Unified</button>
+          <button type="button" data-key="jppMode" data-v="vector">One axis</button>
+          <button type="button" data-key="jppMode" data-v="normal">Per face</button>
+          <button type="button" data-key="jppMode" data-v="follow">Average</button>
+        </div>
+        <p class="note" id="jppDesc"></p>
+        <div class="seg" id="jppAxis">
+          <button type="button" data-key="jppVecAxis" data-v="auto">Auto</button>
+          <button type="button" data-key="jppVecAxis" data-v="x">Red X</button>
+          <button type="button" data-key="jppVecAxis" data-v="y">Green Y</button>
+          <button type="button" data-key="jppVecAxis" data-v="z">Blue Z</button>
+        </div>
       </div>
-      <input id="jppDistRange" type="range" min="-200" max="200" step="1" value="20">
-      <div class="chips" id="jppPresets">
-        <button type="button" class="chip" data-val="-20">-20</button>
-        <button type="button" class="chip" data-val="-10">-10</button>
-        <button type="button" class="chip" data-val="10">+10</button>
-        <button type="button" class="chip" data-val="20">+20</button>
-        <button type="button" class="chip" data-val="50">+50</button>
-        <button type="button" class="chip" data-val="100">+100</button>
+      <div class="sec">
+        <div class="row">Result</div>
+        <div class="seg">
+          <button type="button" data-key="jppFinishing" data-v="thicken">Solid shell</button>
+          <button type="button" data-key="jppFinishing" data-v="offset">Move faces</button>
+        </div>
       </div>
+      <button type="button" class="more" data-more="jpp"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="jpp">
+        <div class="row">Side walls</div>
+        <div class="seg">
+          <button type="button" data-key="jppBorders" data-v="contour">Outer edge</button>
+          <button type="button" data-key="jppBorders" data-v="grid">Every face</button>
+          <button type="button" data-key="jppBorders" data-v="none">None</button>
+        </div>
+        <label class="chk"><input type="checkbox" data-key="jppSurfaceMode">One click selects the whole curved surface</label>
+        <label class="chk"><input type="checkbox" data-key="jppMakeGroup">Put the result in a new group</label>
+        <label class="chk"><input type="checkbox" data-live>Update the model while I change values</label>
+      </div>
+    </section>
 
-      <div class="row-head adv-only" style="margin-top:2px"><span>Finishing &amp; Dinding Tepi</span></div>
-      <div class="segmented two adv-only" id="jppFinTabs">
-        <button type="button" data-fin="thicken" class="active">Thickening (Solid)</button>
-        <button type="button" data-fin="offset">Push-Pull (Geser)</button>
+    <!-- BEND -->
+    <section class="panel hidden" id="p-bend">
+      <div class="sec">
+        <div class="row">Angle</div>
+        <div class="field">
+          <input type="number" data-key="bendAngle" min="-360" max="360" step="any" aria-label="Angle">
+          <span class="u">deg</span>
+          <button type="button" class="step" data-stepkey="bendAngle" data-dir="-1" aria-label="Decrease 15 degrees">−</button>
+          <button type="button" class="step" data-stepkey="bendAngle" data-dir="1" aria-label="Increase 15 degrees">+</button>
+        </div>
+        <input type="range" data-key="bendAngle" min="-360" max="360" step="1" aria-label="Angle slider">
+        <div class="chips">
+          <button type="button" class="chip" data-key="bendAngle" data-v="-180" data-num>-180°</button>
+          <button type="button" class="chip" data-key="bendAngle" data-v="-90" data-num>-90°</button>
+          <button type="button" class="chip" data-key="bendAngle" data-v="45" data-num>45°</button>
+          <button type="button" class="chip" data-key="bendAngle" data-v="90" data-num>90°</button>
+          <button type="button" class="chip" data-key="bendAngle" data-v="180" data-num>180°</button>
+          <button type="button" class="chip" data-key="bendAngle" data-v="360" data-num>360°</button>
+        </div>
       </div>
-      <div class="segmented adv-only" id="jppBordTabs">
-        <button type="button" data-bord="contour" class="active">Keliling</button>
-        <button type="button" data-bord="grid">Per Face</button>
-        <button type="button" data-bord="none">Tanpa Dinding</button>
+      <div class="sec">
+        <div class="row">Bend along<small id="planeDesc"></small></div>
+        <div class="seg">
+          <button type="button" data-key="bendPlane" data-v="xy">X → Y</button>
+          <button type="button" data-key="bendPlane" data-v="xz">X → Z</button>
+          <button type="button" data-key="bendPlane" data-v="yx">Y → X</button>
+          <button type="button" data-key="bendPlane" data-v="yz">Y → Z</button>
+        </div>
       </div>
+      <button type="button" class="more" data-more="bend"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="bend">
+        <div class="row">Slices<small>More is smoother and heavier</small></div>
+        <div class="chips">
+          <button type="button" class="chip" data-key="bendSegments" data-v="8" data-num>8</button>
+          <button type="button" class="chip" data-key="bendSegments" data-v="16" data-num>16</button>
+          <button type="button" class="chip" data-key="bendSegments" data-v="24" data-num>24</button>
+          <button type="button" class="chip" data-key="bendSegments" data-v="32" data-num>32</button>
+          <button type="button" class="chip" data-key="bendSegments" data-v="48" data-num>48</button>
+        </div>
+        <div class="field"><input type="number" data-key="bendSegments" data-int min="2" max="48" step="1" aria-label="Slices"><span class="u">slices</span></div>
+        <label class="chk"><input type="checkbox" data-live>Update the model while I change values</label>
+      </div>
+    </section>
 
-      <label class="toggle-row adv-only">
-        <input id="jppSurfaceMode" type="checkbox" checked>
-        <span>Pilih 1 permukaan lengkung otomatis</span>
-      </label>
-      <label class="toggle-row adv-only">
-        <input id="jppMakeGroup" type="checkbox">
-        <span>Buat hasil sebagai Group baru</span>
-      </label>
-    </div>
-  </div>
-
-  <!-- VECTOR 3D (SVG / PDF / AI) PANEL -->
-  <div id="vectorPanels" class="col-stack hidden">
-    <div class="card">
-      <button id="btnPickFile" type="button" class="file-btn">
-        <span id="dropTitle">Pilih atau Tarik &amp; Lepas File di Sini</span>
-        <small>Drag &amp; Drop · SVG / PDF / AI / PNG / JPG</small>
+    <!-- IMPORT (vector) -->
+    <section class="panel hidden" id="p-vector">
+      <button type="button" class="drop" id="btnPickFile">
+        <span id="dropTitle">Choose a file or drop it here</span>
+        <small>SVG, PDF, AI, PNG or JPG</small>
       </button>
-      <div id="vecPageRow" class="input-row hidden">
-        <span style="font-size:12px;color:var(--muted)">Halaman PDF:</span>
-        <input id="vecPageNum" type="number" min="1" max="1" value="1">
-        <span id="vecPageTotal" style="font-size:11px;color:var(--muted)">/ 1</span>
-      </div>
-
-      <div id="vecRasterRow" class="col-stack hidden" style="padding:6px 8px;background:#121722;border:1px solid var(--border);border-radius:7px">
-        <div class="row-head">
-          <span>Ambang Trace Gambar (Threshold)</span>
-          <span class="sub" id="vecThrVal">128</span>
+      <div class="sec">
+        <div class="row">Create as</div>
+        <div class="seg">
+          <button type="button" data-key="vecMode3d" data-v="extrude">Solid</button>
+          <button type="button" data-key="vecMode3d" data-v="stroke_3d">3D lines</button>
+          <button type="button" data-key="vecMode3d" data-v="faces_2d">Face</button>
+          <button type="button" data-key="vecMode3d" data-v="lines_2d">2D lines</button>
         </div>
-        <input id="vecThrRange" type="range" min="15" max="240" step="1" value="128">
-        <label class="toggle-row">
-          <input id="vecInvertChk" type="checkbox">
-          <span>Balik Warna (Invert Gelap / Terang)</span>
-        </label>
       </div>
+      <div class="grid2">
+        <div class="sec">
+          <div class="row">Width</div>
+          <div class="field"><input type="number" data-key="vecWidth" min="0" step="any" aria-label="Width"><span class="u" data-unit></span></div>
+        </div>
+        <div class="sec" id="vecDepthSec">
+          <div class="row">Depth</div>
+          <div class="field"><input type="number" data-key="vecExtrude" step="any" aria-label="Depth"><span class="u" data-unit></span></div>
+        </div>
+      </div>
+      <div class="sec" id="vecStrokeSec">
+        <div class="row">Line thickness</div>
+        <div class="field"><input type="number" data-key="vecStroke" min="0" step="any" aria-label="Line thickness"><span class="u" data-unit></span></div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn2" id="btnVecOrig">Use original size</button>
+      </div>
+      <div class="sec" id="vecPageSec">
+        <div class="row">Page<small id="vecPageTotal"></small></div>
+        <div class="field"><input type="number" data-key="vecPage" data-int min="1" step="1" aria-label="Page"></div>
+      </div>
+      <div class="sec" id="vecRasterSec">
+        <div class="row">Trace threshold<small class="num" id="vecThrVal"></small></div>
+        <input type="range" data-key="vecThreshold" min="5" max="250" step="1" aria-label="Trace threshold">
+        <label class="chk"><input type="checkbox" data-key="vecInvert">Trace the light areas instead of the dark ones</label>
+      </div>
+      <p class="note">Height follows the file's proportions. Click in the model to choose where it goes</p>
+      <button type="button" class="more" data-more="vector"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="vector">
+        <div class="row">Curve smoothness<small class="num" id="vecSegVal"></small></div>
+        <input type="range" data-key="vecCurveSegs" min="3" max="24" step="1" aria-label="Curve smoothness">
+        <label class="chk"><input type="checkbox" data-live>Update the model while I change values</label>
+      </div>
+    </section>
 
-      <div class="row-head adv-only">
-        <span>Mode Hasil 3D</span>
-        <span class="sub" id="vecOrigInfo">—</span>
+    <!-- MEASURE (dim) -->
+    <section class="panel hidden" id="p-dim">
+      <div class="sec">
+        <div class="row">Measure</div>
+        <div class="seg">
+          <button type="button" data-key="dimMode" data-v="total">Overall</button>
+          <button type="button" data-key="dimMode" data-v="chain">Breakdown</button>
+          <button type="button" data-key="dimMode" data-v="edges">Each edge</button>
+        </div>
       </div>
-      <div class="segmented four adv-only" id="vecModeTabs">
-        <button type="button" data-vmode="extrude" class="active">Solid 3D</button>
-        <button type="button" data-vmode="stroke_3d">Line Art 3D</button>
-        <button type="button" data-vmode="faces_2d">Bidang 2D</button>
-        <button type="button" data-vmode="lines_2d">Garis 2D</button>
+      <div class="sec">
+        <div class="row">Round to<small data-unit></small></div>
+        <div class="chips">
+          <button type="button" class="chip" data-key="dimStep" data-v="0.01" data-num>0.01</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="0.1" data-num>0.1</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="0.5" data-num>0.5</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="1" data-num>1</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="5" data-num>5</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="10" data-num>10</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="50" data-num>50</button>
+          <button type="button" class="chip" data-key="dimStep" data-v="100" data-num>100</button>
+        </div>
       </div>
+      <div class="sec">
+        <div class="row">Camera<small>Parallel view, ready for a screenshot</small></div>
+        <div class="seg">
+          <button type="button" data-key="dimView" data-v="front">Front</button>
+          <button type="button" data-key="dimView" data-v="side">Side</button>
+          <button type="button" data-key="dimView" data-v="top">Top</button>
+          <button type="button" data-key="dimView" data-v="3d">Iso</button>
+        </div>
+      </div>
+      <div class="sec">
+        <div class="row">Distance from object</div>
+        <div class="field">
+          <input type="number" data-key="dimOffset" min="0" step="any" aria-label="Distance from object">
+          <span class="u" data-unit></span>
+          <button type="button" class="btn2" id="btnDimAuto" style="height: 28px">Auto</button>
+        </div>
+        <div class="chips" id="dimOffChips"></div>
+      </div>
+      <button type="button" class="more" data-more="dim"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="dim">
+        <div id="dimAxesSec" class="sec">
+          <div class="row">Show</div>
+          <div class="chk-row">
+            <label class="chk"><input type="checkbox" data-key="dimShowX">Width</label>
+            <label class="chk"><input type="checkbox" data-key="dimShowY">Depth</label>
+            <label class="chk"><input type="checkbox" data-key="dimShowZ">Height</label>
+          </div>
+        </div>
+        <div class="row">Width line</div>
+        <div class="seg">
+          <button type="button" data-key="dimPlacement" data-v="bottom">Below</button>
+          <button type="button" data-key="dimPlacement" data-v="top">Above</button>
+        </div>
+        <label class="chk"><input type="checkbox" data-key="dimWholeObj">Clicking a face measures its whole object</label>
+        <label class="chk"><input type="checkbox" data-key="dimFlipSide">Put dimensions on the other side</label>
+        <label class="chk"><input type="checkbox" data-key="dimShowSuffix">Write the unit after each number</label>
+        <label class="chk"><input type="checkbox" data-live>Update the model while I change values</label>
+        <div class="btn-row">
+          <button type="button" class="btn2" id="btnDimScene">Save view as scene</button>
+          <button type="button" class="btn2 danger" id="btnDimClearAll">Remove all EXD dimensions</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUIDES -->
+    <section class="panel hidden" id="p-guides">
+      <div class="sec">
+        <div class="row">Frame</div>
+        <div class="chips">
+          <button type="button" class="chip txt" data-g="aspect" data-v="viewport">Viewport</button>
+          <button type="button" class="chip" data-g="aspect" data-v="16:9">16:9</button>
+          <button type="button" class="chip" data-g="aspect" data-v="4:3">4:3</button>
+          <button type="button" class="chip" data-g="aspect" data-v="3:2">3:2</button>
+          <button type="button" class="chip" data-g="aspect" data-v="5:4">5:4</button>
+          <button type="button" class="chip" data-g="aspect" data-v="1:1">1:1</button>
+          <button type="button" class="chip" data-g="aspect" data-v="4:5">4:5</button>
+          <button type="button" class="chip" data-g="aspect" data-v="2:3">2:3</button>
+          <button type="button" class="chip" data-g="aspect" data-v="9:16">9:16</button>
+          <button type="button" class="chip" data-g="aspect" data-v="1.618:1">1.618:1</button>
+          <button type="button" class="chip" data-g="aspect" data-v="1:1.618">1:1.618</button>
+        </div>
+        <label class="chk"><input type="checkbox" data-g="apply_camera">Match the SketchUp camera to this frame</label>
+      </div>
+      <div class="sec">
+        <div class="row">Overlays<small>Combine any</small></div>
+        <div class="chips">
+          <button type="button" class="chip txt" data-g="thirds">Thirds</button>
+          <button type="button" class="chip txt" data-g="center">Center</button>
+          <button type="button" class="chip txt" data-g="diagonals">Diagonals</button>
+          <button type="button" class="chip txt" data-g="dynamic">Dynamic symmetry</button>
+          <button type="button" class="chip txt" data-g="phi">Phi grid</button>
+          <button type="button" class="chip txt" data-g="tri_a">Golden triangle A</button>
+          <button type="button" class="chip txt" data-g="tri_b">Golden triangle B</button>
+          <button type="button" class="chip txt" data-g="spiral">Golden spiral</button>
+        </div>
+      </div>
+      <div class="sec" id="spiralSec">
+        <div class="row">Spiral starts</div>
+        <div class="seg">
+          <button type="button" data-g="spiral_orient" data-v="0" data-num>Top left</button>
+          <button type="button" data-g="spiral_orient" data-v="1" data-num>Top right</button>
+          <button type="button" data-g="spiral_orient" data-v="2" data-num>Bottom right</button>
+          <button type="button" data-g="spiral_orient" data-v="3" data-num>Bottom left</button>
+        </div>
+      </div>
+      <button type="button" class="more" data-more="guides"><span>More options</span><span class="num" data-more-sign>+</span></button>
+      <div class="sec hidden" data-more-body="guides">
+        <div class="row">Dim outside the frame<small class="num" id="gOpVal"></small></div>
+        <input type="range" data-g="safe_frame_opacity" min="0" max="90" step="1" aria-label="Dim outside the frame">
+        <div class="row">Line color</div>
+        <div class="chips">
+          <button type="button" class="chip txt" data-g="color" data-v="cyan">Cyan</button>
+          <button type="button" class="chip txt" data-g="color" data-v="white">White</button>
+          <button type="button" class="chip txt" data-g="color" data-v="yellow">Yellow</button>
+          <button type="button" class="chip txt" data-g="color" data-v="red">Red</button>
+          <button type="button" class="chip txt" data-g="color" data-v="green">Green</button>
+        </div>
+        <div class="row">Line width</div>
+        <div class="chips">
+          <button type="button" class="chip" data-g="line_width" data-v="1" data-num>1 px</button>
+          <button type="button" class="chip" data-g="line_width" data-v="2" data-num>2 px</button>
+          <button type="button" class="chip" data-g="line_width" data-v="3" data-num>3 px</button>
+        </div>
+        <p class="note" id="gOverlayNote"></p>
+        <div class="btn-row"><button type="button" class="btn2" id="btnGuidesOff">Turn everything off</button></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="actions">
+      <button type="button" class="btn2 hidden" id="btnRestore">Reset</button>
+      <button type="button" class="go" id="btnApply" disabled>Apply</button>
     </div>
-
-    <div class="card">
-      <div class="row-head">
-        <span>Lebar Target</span>
-        <button type="button" id="btnVecOrigW" class="chip">Ukuran Asli</button>
-      </div>
-      <div class="input-row">
-        <input id="vecWidthNum" type="number" min="1" step="any" value="200">
-        <select id="vecUnitSel">
-          <option value="mm">mm</option>
-          <option value="cm">cm</option>
-          <option value="m">m</option>
-          <option value="inch">inch</option>
-        </select>
-      </div>
-
-      <div id="vecExtrudeWrap" class="col-stack">
-        <div class="row-head">
-          <span>Tinggi / Tebal 3D (Extrude)</span>
-          <span class="sub" id="vecExtVal">20 mm</span>
-        </div>
-        <div class="input-row">
-          <input id="vecExtNum" type="number" step="any" value="20">
-          <input id="vecExtRange" type="range" min="1" max="200" step="1" value="20" style="flex:2">
-        </div>
-      </div>
-
-      <div id="vecStrokeWrap" class="col-stack hidden">
-        <div class="row-head">
-          <span>Lebar Garis (Line Art Tebal)</span>
-          <span class="sub" id="vecStrokeVal">4 mm</span>
-        </div>
-        <div class="input-row">
-          <input id="vecStrokeNum" type="number" min="0.2" step="any" value="4">
-          <input id="vecStrokeRange" type="range" min="0.5" max="50" step="0.5" value="4" style="flex:2">
-        </div>
-      </div>
-
-      <div class="row-head adv-only" style="margin-top:2px">
-        <span>Kehalusan Kurva Bezier</span>
-        <span class="sub" id="vecSegLabel">10 seg</span>
-      </div>
-      <div class="input-row adv-only">
-        <input id="vecCurveSegNum" type="number" min="3" max="24" step="1" value="10">
-        <input id="vecCurveSegRange" type="range" min="3" max="24" step="1" value="10" style="flex:2">
-      </div>
+    <div class="keys">
+      <span><span class="key">Enter</span>apply</span>
+      <span><span class="key">Esc</span>clear</span>
+      <span><span class="key">Ctrl Z</span>undo</span>
     </div>
-  </div>
-
-  <!-- BEND PANELS (TrueBend-style) -->
-  <div id="bendPanels" class="col-stack hidden">
-    <div class="card">
-      <div class="row-head">
-        <span>Arah Lengkungan (Sumbu)</span>
-        <span class="sub" id="bendPlaneDesc">X → Y (Merah ke Hijau)</span>
-      </div>
-      <div class="segmented four" id="bendPlaneTabs">
-        <button type="button" data-plane="xy" class="active">X → Y</button>
-        <button type="button" data-plane="xz">X → Z</button>
-        <button type="button" data-plane="yx">Y → X</button>
-        <button type="button" data-plane="yz">Y → Z</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row-head">
-        <span>Sudut Lengkungan (°)</span>
-        <span class="sub" id="bendAngleVal">90°</span>
-      </div>
-      <div class="input-row">
-        <input id="bendAngleNum" type="number" min="-360" max="360" step="1" value="90">
-        <span style="color:var(--muted);font-size:12px;padding-inline:4px">derajat</span>
-      </div>
-      <input id="bendAngleRange" type="range" min="-360" max="360" step="1" value="90">
-      <div class="chips" id="bendAnglePresets">
-        <button type="button" data-ang="-180" class="chip">-180°</button>
-        <button type="button" data-ang="-90" class="chip">-90°</button>
-        <button type="button" data-ang="-45" class="chip">-45°</button>
-        <button type="button" data-ang="45" class="chip">45°</button>
-        <button type="button" data-ang="90" class="chip">90°</button>
-        <button type="button" data-ang="180" class="chip">180°</button>
-        <button type="button" data-ang="360" class="chip">360°</button>
-      </div>
-
-      <div class="row-head adv-only" style="margin-top:4px">
-        <span>Segmen Lengkungan</span>
-        <span class="sub" id="bendSegLabel">16 seg</span>
-      </div>
-      <div class="input-row adv-only">
-        <input id="bendSegNum" type="number" min="2" max="48" step="1" value="16">
-        <input id="bendSegRange" type="range" min="2" max="48" step="1" value="16" style="flex:2">
-      </div>
-    </div>
-  </div>
-
-  <!-- DIMENSI (AUTO-DIMENSIONING) PANEL -->
-  <div id="dimPanels" class="col-stack hidden">
-    <div class="card">
-      <div class="row-head">
-        <span>Kamera Parallel View</span>
-        <span class="sub">1-Klik Siap Screenshot</span>
-      </div>
-      <div class="segmented four" id="dimViewTabs">
-        <button type="button" data-dview="front" class="active">Front</button>
-        <button type="button" data-dview="side">Side</button>
-        <button type="button" data-dview="top">Top</button>
-        <button type="button" data-dview="3d">3D Iso</button>
-      </div>
-
-      <div class="row-head" style="margin-top:2px">
-        <span>Satuan Teks Ukuran</span>
-        <span class="sub" id="dimUnitDesc">Milimeter (mm)</span>
-      </div>
-      <div class="segmented" id="dimUnitTabs">
-        <button type="button" data-dunit="mm" class="active">mm</button>
-        <button type="button" data-dunit="cm">cm</button>
-        <button type="button" data-dunit="m">m</button>
-      </div>
-
-      <div class="row-head" style="margin-top:2px">
-        <span>Presisi / Kelipatan Angka</span>
-        <span class="sub" id="dimStepDesc">Bulat 1 mm</span>
-      </div>
-      <div class="chips" id="dimStepChips">
-        <button type="button" class="chip" data-dstep="0.01">0.01</button>
-        <button type="button" class="chip" data-dstep="0.1">0.1</button>
-        <button type="button" class="chip" data-dstep="0.5">0.5</button>
-        <button type="button" class="chip" data-dstep="1">1</button>
-        <button type="button" class="chip" data-dstep="5">5</button>
-        <button type="button" class="chip" data-dstep="10">10</button>
-        <button type="button" class="chip" data-dstep="50">50</button>
-        <button type="button" class="chip" data-dstep="100">100</button>
-      </div>
-
-      <div class="row-head" style="margin-top:2px">
-        <span>Mode Dimensi Otomatis</span>
-        <span class="sub" id="dimModeDesc">Total W × D × H</span>
-      </div>
-      <div class="segmented" id="dimModeTabs">
-        <button type="button" data-dmode="total" class="active">Total Objek</button>
-        <button type="button" data-dmode="chain">Rincian + Total</button>
-        <button type="button" data-dmode="edges">Per Edge</button>
-      </div>
-
-      <div id="dimAxesWrap" class="col-stack adv-only">
-        <div class="row-head">
-          <span>Sumbu yang Ditampilkan</span>
-          <span class="sub">Shift+Klik = Gabung</span>
-        </div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap">
-          <label class="toggle-row"><input id="dimShowX" type="checkbox" checked><span>Lebar (X)</span></label>
-          <label class="toggle-row"><input id="dimShowY" type="checkbox" checked><span>Dalam (Y)</span></label>
-          <label class="toggle-row"><input id="dimShowZ" type="checkbox" checked><span>Tinggi (Z)</span></label>
-        </div>
-
-        <div class="row-head"><span>Posisi Garis Horizontal</span></div>
-        <div class="segmented two" id="dimPlaceTabs">
-          <button type="button" data-plc="bottom" class="active">Bawah</button>
-          <button type="button" data-plc="top">Atas</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card adv-only">
-      <div class="row-head">
-        <span>Jarak Offset Dimensi</span>
-        <span class="sub">Jarak dari tepi objek</span>
-      </div>
-      <div class="input-row">
-        <input id="dimOffNum" type="number" min="1" step="any" value="150">
-        <select id="dimUnitSel">
-          <option value="mm">mm</option>
-          <option value="cm">cm</option>
-          <option value="m">m</option>
-          <option value="inch">inch</option>
-        </select>
-      </div>
-      <input id="dimOffRange" type="range" min="10" max="1000" step="10" value="150">
-      <div class="chips" id="dimPresets">
-        <button type="button" class="chip" id="btnDimAutoOff" style="border-color:var(--cyan);color:var(--text)">Auto</button>
-        <button type="button" class="chip" data-mm="50">50mm</button>
-        <button type="button" class="chip" data-mm="100">100mm</button>
-        <button type="button" class="chip" data-mm="200">200mm</button>
-        <button type="button" class="chip" data-mm="300">300mm</button>
-        <button type="button" class="chip" data-mm="500">500mm</button>
-      </div>
-
-      <label class="toggle-row">
-        <input id="dimWholeChk" type="checkbox" checked>
-        <span>Pilih 1 objek utuh saat klik bidang lepas (face)</span>
-      </label>
-      <label class="toggle-row">
-        <input id="dimSuffixChk" type="checkbox">
-        <span>Tambah akhiran W / D / H (mis. 5000 mm W)</span>
-      </label>
-      <label class="toggle-row">
-        <input id="dimFlipChk" type="checkbox">
-        <span>Balik sisi penempatan dimensi</span>
-      </label>
-
-      <div style="display:flex;gap:6px;margin-top:2px">
-        <button type="button" class="btn btn-secondary" id="btnDimScene" style="flex:1;padding:6px 8px;font-size:11.5px">+ Simpan Scene</button>
-        <button type="button" class="btn btn-danger" id="btnDimClearAll" style="flex:1;padding:6px 8px;font-size:11.5px">Hapus Semua Dimensi</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- COMPOSITION GUIDES PANEL -->
-  <div id="guidesPanels" class="col-stack hidden">
-    <div class="card">
-      <div class="row-head">
-        <span>Composition Guides</span>
-        <span class="sub" id="gOverlayInfo">Overlay Viewport</span>
-      </div>
-      <label class="toggle-row" style="color:var(--text);font-weight:600">
-        <input id="gEnabled" type="checkbox">
-        <span>Aktifkan Guides di Viewport 3D</span>
-      </label>
-
-      <div class="row-head" style="margin-top:2px">
-        <span>Aspect Ratio / Safe Frame</span>
-      </div>
-      <div class="input-row">
-        <select id="gAspectSel" style="width:100%;flex:1">
-          <option value="viewport">Match Viewport</option>
-          <option value="16:9">16:9 — Widescreen</option>
-          <option value="1:1">1:1 — Square</option>
-          <option value="4:3">4:3 — Picture</option>
-          <option value="5:4">5:4 — Landscape</option>
-          <option value="4:5">4:5 — Portrait</option>
-          <option value="3:2">3:2 — Standard Landscape</option>
-          <option value="2:3">2:3 — Standard Portrait</option>
-          <option value="1.618:1">1.618:1 — Golden Ratio Landscape</option>
-          <option value="1:1.618">1:1.618 — Golden Ratio Portrait</option>
-          <option value="9:16">9:16 — Story / Reels</option>
-        </select>
-      </div>
-
-      <label class="toggle-row adv-only">
-        <input id="gApplyCam" type="checkbox">
-        <span>Terapkan rasio ke Kamera SketchUp</span>
-      </label>
-
-      <div class="row-head adv-only">
-        <span>Opasitas Safe Frame</span>
-        <span class="sub" id="gSafeOpVal">55%</span>
-      </div>
-      <input class="adv-only" id="gSafeOp" type="range" min="0" max="90" step="5" value="55">
-    </div>
-
-    <div class="card">
-      <div class="row-head">
-        <span>Grid Dasar &amp; Golden Ratio</span>
-        <span class="sub">Bisa digabung</span>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <label class="toggle-row"><input id="gThirds" type="checkbox" checked><span>Rule of Thirds</span></label>
-        <label class="toggle-row"><input id="gPhi" type="checkbox"><span>Phi Grid (1.618)</span></label>
-        <label class="toggle-row"><input id="gCenter" type="checkbox"><span>Center Cross</span></label>
-        <label class="toggle-row adv-only"><input id="gTriA" type="checkbox"><span>Golden Tri (\)</span></label>
-        <label class="toggle-row adv-only"><input id="gDiagonals" type="checkbox"><span>Diagonals</span></label>
-        <label class="toggle-row adv-only"><input id="gTriB" type="checkbox"><span>Golden Tri (/)</span></label>
-        <label class="toggle-row adv-only"><input id="gDynamic" type="checkbox"><span>Dynamic Sym</span></label>
-        <label class="toggle-row"><input id="gSpiral" type="checkbox"><span>Golden Spiral</span></label>
-      </div>
-
-      <div id="gSpiralOrientWrap" class="col-stack hidden adv-only" style="margin-top:2px">
-        <div class="row-head"><span>Arah Golden Spiral</span></div>
-        <div class="segmented four" id="gSpiralTabs">
-          <button type="button" data-ori="0" class="active">Kiri Atas</button>
-          <button type="button" data-ori="1">Kanan Atas</button>
-          <button type="button" data-ori="2">Kanan Bawah</button>
-          <button type="button" data-ori="3">Kiri Bawah</button>
-        </div>
-      </div>
-
-      <div class="row-head" style="margin-top:3px">
-        <span>Warna &amp; Tebal Garis</span>
-        <div class="chips adv-only" id="gWidthChips">
-          <button type="button" class="chip" data-lw="1">1px</button>
-          <button type="button" class="chip" data-lw="2">2px</button>
-          <button type="button" class="chip" data-lw="3">3px</button>
-        </div>
-      </div>
-      <div class="chips" id="gColorChips">
-        <button type="button" class="chip" data-col="cyan">Cyan</button>
-        <button type="button" class="chip" data-col="white">Putih</button>
-        <button type="button" class="chip" data-col="yellow">Kuning</button>
-        <button type="button" class="chip" data-col="red">Merah</button>
-        <button type="button" class="chip" data-col="green">Hijau</button>
-      </div>
-    </div>
-  </div>
-
-  <label class="toggle-row adv-only" style="padding-inline:2px">
-    <input id="autoUpdate" type="checkbox" checked>
-    <span>Auto-update model saat nilai diubah (Mode Edit)</span>
-  </label>
-
-  <div id="statusMsg" class="status" role="status" aria-live="polite">Klik garis edge di SketchUp untuk memulai.</div>
-
-  <div class="actions">
-    <button id="btnClear" type="button" class="btn btn-secondary">Pilih Ulang</button>
-    <button id="btnDimClearSimple" type="button" class="btn btn-danger hidden simple-only">Hapus Semua</button>
-    <button id="btnRestore" type="button" class="btn btn-danger hidden">Reset</button>
-    <button id="btnApply" type="button" class="btn btn-primary" disabled>Terapkan</button>
-  </div>
+  </footer>
 </div>
 
 <script>
+(function () {
+  'use strict';
+
   const UNIT_TO_MM = { mm: 1, cm: 10, m: 1000, inch: 25.4 };
+  const NS = 'http://www.w3.org/2000/svg';
+  const C = { accent: '#4fb3e8', text: '#ededed', text2: '#a1a1a6', muted: '#85858b', fill: '#1c1c1f', fill2: '#232325', grid: 'rgba(237,237,237,0.04)' };
   const $ = id => document.getElementById(id);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const sk = () => window.sketchup || null;
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('exd_' + k); return v == null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('exd_' + k, String(v)); } catch (e) { /* storage unavailable */ } }
+  };
 
   let state = {
-    tab: 'round',
-    mode: 'pick',
-    unit: 'mm',
-    radius: 10,
-    segments: 12,
-    style: 'fillet',
-    pickMode: 'loop',
-    jppDist: 20,
-    jppMode: 'joint',
-    jppFinishing: 'thicken',
-    jppBorders: 'contour',
-    jppVecAxis: 'auto',
-    jppMakeGroup: false,
-    jppSurfaceMode: true,
-    vecFileName: null,
-    vecPages: 1,
-    vecPage: 1,
-    vecPathCount: 0,
-    vecOrigW: null,
-    vecOrigH: null,
-    vecWidth: 200,
-    vecExtrude: 20,
-    vecStroke: 4,
-    vecMode3d: 'extrude',
-    vecCurveSegs: 10,
-    vecIsRaster: false,
-    vecThreshold: 128,
-    vecInvert: false,
-    vecSvgPreview: [],
-    bendAngle: 90,
-    bendSegments: 16,
-    bendPlane: 'xy',
-    bendTargetName: null,
-    bendDims: null,
-    dimMode: 'total',
-    dimView: 'front',
-    dimStep: 1,
-    dimWholeObj: true,
-    dimOffset: 150,
-    dimShowX: true,
-    dimShowY: true,
-    dimShowZ: true,
-    dimPlacement: 'bottom',
-    dimFlipSide: false,
-    dimShowSuffix: false,
-    dimKind: null,
-    dimLabel: null,
-    dimW: null,
-    dimD: null,
-    dimH: null,
-    dimEdgeTotal: null,
-    dimChainX: 0,
-    dimChainY: 0,
+    tab: 'round', mode: 'pick', unit: 'mm', hint: null, count: 0,
+    radius: 10, segments: 12, style: 'fillet', pickMode: 'loop', maxRadius: null, angleDeg: 90, convex: true,
+    jppDist: 20, jppMode: 'joint', jppFinishing: 'thicken', jppBorders: 'contour', jppVecAxis: 'auto', jppMakeGroup: false, jppSurfaceMode: true,
+    vecFileName: null, vecPages: 1, vecPage: 1, vecPathCount: 0, vecOrigW: null, vecOrigH: null, vecWidth: 200, vecExtrude: 20, vecStroke: 4,
+    vecMode3d: 'extrude', vecCurveSegs: 10, vecIsRaster: false, vecThreshold: 128, vecInvert: false, vecSvgPreview: [],
+    bendAngle: 90, bendSegments: 16, bendPlane: 'xy', bendTargetName: null, bendDims: null,
+    dimMode: 'total', dimView: 'front', dimStep: 1, dimWholeObj: true, dimOffset: 150, dimShowX: true, dimShowY: true, dimShowZ: true,
+    dimPlacement: 'bottom', dimFlipSide: false, dimShowSuffix: false, dimKind: null, dimLabel: null, dimW: null, dimD: null, dimH: null,
+    dimEdgeTotal: null, dimChainX: 0, dimChainY: 0, dimChainZ: 0,
     overlaySupported: true,
-    guides: {
-      enabled: false,
-      aspect: 'viewport',
-      apply_camera: false,
-      safe_frame_opacity: 55,
-      color: 'cyan',
-      line_width: 1,
-      thirds: true,
-      center: false,
-      diagonals: false,
-      dynamic: false,
-      phi: false,
-      tri_a: false,
-      tri_b: false,
-      spiral: false,
-      spiral_orient: 0
-    },
-    appVersion: '1.2.1',
-    updateUrl: '',
-    count: 0,
-    maxRadius: null,
-    angleDeg: 90,
-    convex: true,
-    hint: null
+    guides: { enabled: false, aspect: 'viewport', apply_camera: false, safe_frame_opacity: 55, color: 'cyan', line_width: 1, thirds: true, center: false, diagonals: false, dynamic: false, phi: false, tri_a: false, tri_b: false, spiral: false, spiral_orient: 0 },
+    appVersion: '', updateUrl: ''
   };
+
+  let live = store.get('live', '1') === '1';
+  let lastEdgeTab = store.get('edge_tab', 'bevel');
+  const moreOpen = {};
   let pendingRbzUrl = null;
+  let updateBusy = false;
+  let msgTimer = null;
+
+  const isEdgeTab = t => t === 'round' || t === 'bevel';
+  const toolOf = t => (isEdgeTab(t) ? 'edges' : t);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 
   function fmt(n, u) {
-    if (n == null || !Number.isFinite(n)) return '—';
+    if (n == null || !Number.isFinite(Number(n))) return '—';
     const dec = u === 'm' ? 3 : (u === 'cm' || u === 'inch' ? 2 : 1);
-    return Number(n.toFixed(dec)).toString();
+    return String(Number(Number(n).toFixed(dec)));
   }
+  const unitLabel = u => (u === 'inch' ? 'in' : u);
+  const stepFor = (key) => {
+    if (key === 'bendAngle') return 15;
+    const u = state.unit;
+    return u === 'm' ? 0.001 : (u === 'cm' ? 0.1 : (u === 'inch' ? 0.0625 : 1));
+  };
 
-  function syncState(next) {
-    state = Object.assign({}, state, next);
-    const isJpp = state.tab === 'jpp';
-    const isVec = state.tab === 'vector';
-    const isBend = state.tab === 'bend';
-    const isDim = state.tab === 'dim';
-    const isGuides = state.tab === 'guides';
-    const isBevel = state.tab === 'bevel';
-
-    if (state.appVersion && !pendingRbzUrl && !$('btnQuickUpdate').disabled) {
-      $('btnQuickUpdate').textContent = '↻ Update v' + state.appVersion;
-    }
-
-    document.querySelectorAll('#mainTabs button').forEach(b => {
-      const act = b.dataset.tab === state.tab;
-      b.classList.toggle('active', act);
-      b.setAttribute('aria-selected', act ? 'true' : 'false');
-    });
-    $('edgePanels').classList.toggle('hidden', isJpp || isVec || isBend || isDim || isGuides);
-    $('jppPanels').classList.toggle('hidden', !isJpp);
-    $('vectorPanels').classList.toggle('hidden', !isVec);
-    $('bendPanels').classList.toggle('hidden', !isBend);
-    $('dimPanels').classList.toggle('hidden', !isDim);
-    $('guidesPanels').classList.toggle('hidden', !isGuides);
-    $('autoUpdate').parentElement.classList.toggle('hidden', isGuides);
-    $('btnClear').textContent = isGuides ? 'Matikan Semua' : 'Pilih Ulang';
-
-    if (isGuides) {
-      const g = state.guides || {};
-      $('gEnabled').checked = !!g.enabled;
-      $('gAspectSel').value = g.aspect || 'viewport';
-      $('gApplyCam').checked = !!g.apply_camera;
-      $('gSafeOp').value = g.safe_frame_opacity != null ? g.safe_frame_opacity : 55;
-      $('gSafeOpVal').textContent = $('gSafeOp').value + '%';
-      $('gThirds').checked = !!g.thirds;
-      $('gCenter').checked = !!g.center;
-      $('gDiagonals').checked = !!g.diagonals;
-      $('gDynamic').checked = !!g.dynamic;
-      $('gPhi').checked = !!g.phi;
-      $('gTriA').checked = !!g.tri_a;
-      $('gTriB').checked = !!g.tri_b;
-      $('gSpiral').checked = !!g.spiral;
-      $('gSpiralOrientWrap').classList.toggle('hidden', !g.spiral);
-      document.querySelectorAll('#gSpiralTabs button').forEach(b => b.classList.toggle('active', Number(b.dataset.ori) === Number(g.spiral_orient || 0)));
-      document.querySelectorAll('#gColorChips .chip').forEach(b => {
-        const act = b.dataset.col === (g.color || 'cyan');
-        b.style.borderColor = act ? 'var(--cyan)' : '';
-        b.style.color = act ? 'var(--text)' : '';
-      });
-      document.querySelectorAll('#gWidthChips .chip').forEach(b => {
-        const act = Number(b.dataset.lw) === Number(g.line_width || 1);
-        b.style.borderColor = act ? 'var(--cyan)' : '';
-        b.style.color = act ? 'var(--text)' : '';
-      });
-      $('gOverlayInfo').textContent = state.overlaySupported ? 'Aktif saat Orbit/Pan' : 'Mode Tool (SU 2022)';
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (g.enabled) {
-        badge.textContent = 'Guides Aktif';
-        badge.classList.add('edit');
-      } else {
-        badge.textContent = 'Guides Mati';
-      }
-      $('btnApply').textContent = '+ Simpan Scene';
-      $('btnApply').disabled = false;
-      $('btnRestore').classList.add('hidden');
-      $('targetInfo').textContent = g.enabled ? `Rasio: ${g.aspect === 'viewport' ? 'Match Viewport' : g.aspect}` : 'Composition Guides nonaktif';
-      $('metaRight').textContent = state.overlaySupported ? 'Overlay SU 2023+' : 'Preview Viewport';
-    } else if (isDim) {
-      $('dimUnitSel').value = state.unit;
-      $('dimOffNum').value = fmt(state.dimOffset, state.unit);
-      const offMax = state.unit === 'm' ? 3 : (state.unit === 'cm' ? 100 : (state.unit === 'inch' ? 40 : 1000));
-      const offStep = state.unit === 'm' ? 0.05 : (state.unit === 'cm' || state.unit === 'inch' ? 1 : 10);
-      const objSpan = Math.max(Number(state.dimW) || 0, Number(state.dimD) || 0, Number(state.dimH) || 0, Number(state.dimEdgeTotal) || 0);
-      $('dimOffRange').min = offStep;
-      $('dimOffRange').max = Math.max(offMax, objSpan * 0.25, Math.abs(state.dimOffset) * 1.5);
-      $('dimOffRange').step = offStep;
-      $('dimOffRange').value = Math.max(offStep, state.dimOffset);
-
-      document.querySelectorAll('#dimViewTabs button').forEach(b => b.classList.toggle('active', b.dataset.dview === state.dimView));
-      document.querySelectorAll('#dimUnitTabs button').forEach(b => b.classList.toggle('active', b.dataset.dunit === state.unit));
-      const unitNames = { mm: 'Milimeter (mm)', cm: 'Sentimeter (cm)', m: 'Meter (m)', inch: 'Inci (inch)' };
-      $('dimUnitDesc').textContent = unitNames[state.unit] || state.unit;
-      const curStep = Number(state.dimStep) || 1;
-      document.querySelectorAll('#dimStepChips .chip').forEach(b => {
-        const act = Math.abs(Number(b.dataset.dstep) - curStep) < 1e-6;
-        b.style.background = act ? 'var(--accent)' : '';
-        b.style.borderColor = act ? 'var(--accent)' : '';
-        b.style.color = act ? '#ffffff' : '';
-      });
-      $('dimStepDesc').textContent = curStep < 1
-        ? `Presisi ${curStep} ${state.unit}`
-        : (curStep === 1 ? `Bulat 1 ${state.unit}` : `Kelipatan ${curStep} ${state.unit}`);
-      document.querySelectorAll('#dimModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.dmode === state.dimMode));
-      document.querySelectorAll('#dimPlaceTabs button').forEach(b => b.classList.toggle('active', b.dataset.plc === state.dimPlacement));
-      $('dimShowX').checked = !!state.dimShowX;
-      $('dimShowY').checked = !!state.dimShowY;
-      $('dimShowZ').checked = !!state.dimShowZ;
-      $('dimWholeChk').checked = state.dimWholeObj !== false;
-      $('dimSuffixChk').checked = !!state.dimShowSuffix;
-      $('dimFlipChk').checked = !!state.dimFlipSide;
-
-      const isEdgeDim = state.dimMode === 'edges';
-      $('dimAxesWrap').classList.toggle('hidden', isEdgeDim);
-      const modeDesc = { total: 'Total W × D × H', chain: 'Rincian Sub-Objek + Total', edges: 'Panjang Garis Edge' };
-      $('dimModeDesc').textContent = modeDesc[state.dimMode] || '';
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (state.mode === 'create') {
-        badge.textContent = 'Siap Dimensi';
-        badge.classList.add('create');
-        $('btnApply').textContent = 'Pasang Dimensi';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.add('hidden');
-      } else if (state.mode === 'edit') {
-        badge.textContent = 'Edit Modular';
-        badge.classList.add('edit');
-        $('btnApply').textContent = 'Update Dimensi';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.remove('hidden');
-        $('btnRestore').textContent = 'Hapus';
-      } else {
-        badge.textContent = isEdgeDim ? 'Klik Edge' : 'Klik Objek';
-        $('btnApply').textContent = 'Pasang Dimensi';
-        $('btnApply').disabled = true;
-        $('btnRestore').classList.add('hidden');
-      }
-      $('targetInfo').textContent = state.dimLabel || (isEdgeDim ? 'Belum ada edge dipilih' : 'Belum ada objek dipilih');
-      $('metaRight').textContent = 'Shift+Klik = Tambah';
-    } else if (isBend) {
-      $('bendAngleNum').value = state.bendAngle;
-      $('bendAngleRange').value = state.bendAngle;
-      $('bendAngleVal').textContent = state.bendAngle + '°';
-      $('bendSegNum').value = state.bendSegments;
-      $('bendSegRange').value = state.bendSegments;
-      $('bendSegLabel').textContent = state.bendSegments + ' seg';
-
-      const planeDesc = {
-        xy: 'X → Y (Merah ke Hijau)',
-        xz: 'X → Z (Merah ke Biru)',
-        yx: 'Y → X (Hijau ke Merah)',
-        yz: 'Y → Z (Hijau ke Biru)'
-      };
-      $('bendPlaneDesc').textContent = planeDesc[state.bendPlane] || '';
-      document.querySelectorAll('#bendPlaneTabs button').forEach(b => b.classList.toggle('active', b.dataset.plane === state.bendPlane));
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (state.mode === 'create') {
-        badge.textContent = 'Siap Bend';
-        badge.classList.add('create');
-        $('btnApply').textContent = 'Terapkan Bend';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.add('hidden');
-      } else if (state.mode === 'edit') {
-        badge.textContent = 'Edit Modular';
-        badge.classList.add('edit');
-        $('btnApply').textContent = 'Update Bend';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.remove('hidden');
-        $('btnRestore').textContent = 'Reset Lurus';
-      } else {
-        badge.textContent = 'Klik Group';
-        $('btnApply').textContent = 'Terapkan Bend';
-        $('btnApply').disabled = true;
-        $('btnRestore').classList.add('hidden');
-      }
-      $('targetInfo').textContent = state.bendTargetName || 'Belum ada Group/Component';
-      $('metaRight').textContent = state.bendDims || 'TrueBend 3D';
-    } else if (isVec) {
-      $('vecUnitSel').value = state.unit;
-      $('vecWidthNum').value = fmt(state.vecWidth, state.unit);
-      $('vecExtNum').value = fmt(state.vecExtrude, state.unit);
-      $('vecExtVal').textContent = fmt(state.vecExtrude, state.unit) + ' ' + state.unit;
-      $('vecStrokeNum').value = fmt(state.vecStroke, state.unit);
-      $('vecStrokeVal').textContent = fmt(state.vecStroke, state.unit) + ' ' + state.unit;
-      $('vecCurveSegNum').value = state.vecCurveSegs;
-      $('vecCurveSegRange').value = state.vecCurveSegs;
-      $('vecSegLabel').textContent = state.vecCurveSegs + ' seg';
-
-      const extMax = state.unit === 'm' ? 2 : (state.unit === 'cm' ? 50 : (state.unit === 'inch' ? 20 : 250));
-      const extStep = state.unit === 'm' ? 0.01 : (state.unit === 'cm' || state.unit === 'inch' ? 0.1 : 1);
-      $('vecExtRange').min = extStep;
-      $('vecExtRange').max = Math.max(extMax, Math.abs(state.vecExtrude) * 1.5);
-      $('vecExtRange').step = extStep;
-      $('vecExtRange').value = Math.max(extStep, state.vecExtrude);
-
-      const stMax = state.unit === 'm' ? 0.2 : (state.unit === 'cm' ? 10 : (state.unit === 'inch' ? 4 : 50));
-      $('vecStrokeRange').min = extStep * 0.5;
-      $('vecStrokeRange').max = Math.max(stMax, state.vecStroke * 1.5);
-      $('vecStrokeRange').step = extStep * 0.5;
-      $('vecStrokeRange').value = state.vecStroke;
-
-      document.querySelectorAll('#vecModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.vmode === state.vecMode3d));
-      const showExt = state.vecMode3d === 'extrude' || state.vecMode3d === 'stroke_3d';
-      $('vecExtrudeWrap').classList.toggle('hidden', !showExt);
-      $('vecStrokeWrap').classList.toggle('hidden', state.vecMode3d !== 'stroke_3d');
-
-      const hasMultiPage = state.vecPages > 1;
-      $('vecPageRow').classList.toggle('hidden', !hasMultiPage);
-      $('vecPageNum').max = Math.max(1, state.vecPages);
-      $('vecPageNum').value = state.vecPage;
-      $('vecPageTotal').textContent = '/ ' + state.vecPages;
-
-      $('vecRasterRow').classList.toggle('hidden', !state.vecIsRaster);
-      $('vecThrRange').value = state.vecThreshold || 128;
-      $('vecThrVal').textContent = state.vecThreshold || 128;
-      $('vecInvertChk').checked = !!state.vecInvert;
-
-      $('vecOrigInfo').textContent = state.vecOrigW ? `${fmt(state.vecOrigW, state.unit)} × ${fmt(state.vecOrigH, state.unit)} ${state.unit}` : '—';
-      $('btnVecOrigW').disabled = !state.vecOrigW;
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (state.mode === 'edit') {
-        badge.textContent = 'Edit Modular';
-        badge.classList.add('edit');
-        $('btnApply').textContent = 'Update Vector 3D';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.remove('hidden');
-        $('btnRestore').textContent = 'Hapus';
-      } else if (state.mode === 'create' && state.vecFileName) {
-        badge.textContent = 'Siap 3D';
-        badge.classList.add('create');
-        $('btnApply').textContent = 'Buat 3D Object';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.add('hidden');
-      } else {
-        badge.textContent = 'Pilih File';
-        $('btnApply').textContent = 'Buat 3D Object';
-        $('btnApply').disabled = true;
-        $('btnRestore').classList.add('hidden');
-      }
-      $('targetInfo').textContent = state.vecFileName ? `${state.vecFileName} (${state.vecPathCount} path)` : 'Belum ada file vektor';
-      $('metaRight').textContent = state.vecMode3d === 'stroke_3d' ? 'Line Art → 3D' : 'Klik model = geser letak';
-    } else if (isJpp) {
-      $('jppUnitSel').value = state.unit;
-      $('jppDistNum').value = fmt(state.jppDist, state.unit);
-
-      const scaleMax = state.unit === 'm' ? 2 : (state.unit === 'cm' ? 50 : (state.unit === 'inch' ? 24 : 250));
-      const step = state.unit === 'm' ? 0.01 : (state.unit === 'cm' || state.unit === 'inch' ? 0.1 : 1);
-      const absD = Math.abs(state.jppDist || 0);
-      const bound = Math.max(scaleMax, absD * 1.5);
-      $('jppDistRange').min = -Number(bound.toFixed(2));
-      $('jppDistRange').max = Number(bound.toFixed(2));
-      $('jppDistRange').step = step;
-      $('jppDistRange').value = state.jppDist;
-
-      document.querySelectorAll('#jppModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.jmode === state.jppMode));
-      $('jppVecWrap').classList.toggle('hidden', state.jppMode !== 'vector');
-      document.querySelectorAll('#jppVecTabs button').forEach(b => b.classList.toggle('active', b.dataset.vax === state.jppVecAxis));
-      document.querySelectorAll('#jppFinTabs button').forEach(b => b.classList.toggle('active', b.dataset.fin === state.jppFinishing));
-      document.querySelectorAll('#jppBordTabs button').forEach(b => b.classList.toggle('active', b.dataset.bord === state.jppBorders));
-      $('jppSurfaceMode').checked = !!state.jppSurfaceMode;
-      $('jppMakeGroup').checked = !!state.jppMakeGroup;
-
-      const modeDesc = { joint: 'Lengkung Menyatu', vector: 'Arah Sumbu Tetap', normal: 'Tegak Lurus Per Face', follow: 'Arah Rata-rata' };
-      $('jppModeDesc').textContent = modeDesc[state.jppMode] || '';
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (state.mode === 'create') {
-        badge.textContent = 'Siap JPP';
-        badge.classList.add('create');
-        $('btnApply').textContent = 'Terapkan JPP';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.add('hidden');
-        $('targetInfo').textContent = state.count + ' face dipilih';
-      } else if (state.mode === 'edit') {
-        badge.textContent = 'Edit Modular';
-        badge.classList.add('edit');
-        $('btnApply').textContent = 'Update Nilai';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.remove('hidden');
-        $('btnRestore').textContent = 'Reset';
-        $('targetInfo').textContent = state.count + ' JPP aktif';
-      } else {
-        badge.textContent = 'Klik Face';
-        $('btnApply').textContent = 'Terapkan JPP';
-        $('btnApply').disabled = true;
-        $('btnRestore').classList.add('hidden');
-        $('targetInfo').textContent = 'Belum ada face dipilih';
-      }
-      $('metaRight').textContent = 'Shift+Klik = Tambah';
-    } else {
-      $('bevelPickWrap').classList.toggle('hidden', !isBevel);
-      $('midStyleBtn').textContent = isBevel ? 'Bevel' : 'Chamfer';
-      $('styleTitle').textContent = isBevel ? 'Profil Tepi' : 'Tipe Lengkungan';
-      $('radiusTitle').textContent = isBevel ? 'Offset / Radius' : 'Radius';
-
-      const segMax = isBevel ? 32 : 64;
-      const sliderMax = isBevel ? 24 : 48;
-      $('segNum').max = segMax;
-      $('segRange').max = sliderMax;
-
-      $('unitSel').value = state.unit;
-      $('radiusNum').value = fmt(state.radius, state.unit);
-      $('segNum').value = state.segments;
-      $('segRange').value = Math.min(sliderMax, Math.max(2, state.segments));
-      $('segLabel').textContent = state.style === 'chamfer' ? '1 seg (datar)' : state.segments + ' seg';
-
-      const maxR = state.maxRadius && state.maxRadius > 0 ? state.maxRadius : Math.max(100, state.radius * 2);
-      const step = state.unit === 'm' ? 0.001 : (state.unit === 'cm' || state.unit === 'inch' ? 0.05 : 0.5);
-      $('radiusRange').min = step;
-      $('radiusRange').max = Number((maxR * 0.99).toFixed(4));
-      $('radiusRange').step = step;
-      $('radiusRange').value = Math.min(Number($('radiusRange').max), Math.max(step, state.radius));
-
-      $('maxInfo').textContent = state.maxRadius ? 'Maks: ' + fmt(state.maxRadius, state.unit) + ' ' + state.unit : 'Maks: bebas';
-      document.querySelectorAll('#radiusPresets .chip').forEach(b => b.disabled = !state.maxRadius);
-
-      document.querySelectorAll('#pickTabs button').forEach(b => b.classList.toggle('active', b.dataset.pick === state.pickMode));
-      document.querySelectorAll('#styleTabs button').forEach(b => b.classList.toggle('active', b.dataset.style === state.style));
-
-      const isChamfer = state.style === 'chamfer';
-      $('segNum').disabled = isChamfer;
-      $('segRange').disabled = isChamfer;
-      document.querySelectorAll('#segPresets .chip').forEach(b => b.disabled = isChamfer);
-
-      const badge = $('modeBadge');
-      badge.className = 'badge';
-      if (state.mode === 'create') {
-        badge.textContent = isBevel ? 'Siap Bevel' : 'Siap Round';
-        badge.classList.add('create');
-        $('btnApply').textContent = isBevel ? 'Terapkan Bevel' : 'Terapkan Round';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.add('hidden');
-        $('targetInfo').textContent = state.count + (isBevel ? ' edge dipilih' : ' sudut dipilih');
-      } else if (state.mode === 'edit') {
-        badge.textContent = 'Edit Modular';
-        badge.classList.add('edit');
-        $('btnApply').textContent = 'Update Nilai';
-        $('btnApply').disabled = false;
-        $('btnRestore').classList.remove('hidden');
-        $('btnRestore').textContent = 'Reset Tajam';
-        $('targetInfo').textContent = state.count + (isBevel ? ' bevel aktif' : ' round aktif');
-      } else {
-        badge.textContent = isBevel ? 'Klik Edge / Loop' : 'Klik Edge';
-        $('btnApply').textContent = isBevel ? 'Terapkan Bevel' : 'Terapkan Round';
-        $('btnApply').disabled = true;
-        $('btnRestore').classList.add('hidden');
-        $('targetInfo').textContent = 'Belum ada edge dipilih';
-      }
-
-      if (isBevel) {
-        $('metaRight').textContent = 'Shift+Klik = Tambah';
-        $('cornerType').textContent = 'Loop / Tepi 3D';
-      } else {
-        $('metaRight').textContent = state.angleDeg ? 'Sudut ' + state.angleDeg + '°' : '';
-        $('cornerType').textContent = state.convex === true ? 'Sudut Luar' : (state.convex === false ? 'Sudut Dalam' : 'Sudut 3D / 2D');
-      }
-    }
-
-    if (state.hint) setStatus(state.hint, true);
-    else if (isGuides) {
-      setStatus(state.guides && state.guides.enabled ? 'Composition Guides aktif di viewport. Putar kamera bebas lalu klik + Simpan Scene.' : 'Centang "Aktifkan Guides di Viewport 3D" atau pilih grid untuk memulai.', false);
-    } else if (state.mode === 'pick') {
-      if (isDim) setStatus(state.dimMode === 'edges' ? 'Klik garis edge untuk mengukur panjangnya (Shift+Klik untuk banyak).' : 'Klik Group/Component/Face untuk info ukuran & dimensi otomatis.', false);
-      else if (isBend) setStatus('Klik Group atau Component di SketchUp yang ingin dibengkokkan.', false);
-      else if (isVec) setStatus('Pilih atau tarik file .svg, .pdf, .ai, .png, atau .jpg untuk diubah jadi 3D.', false);
-      else if (isJpp) setStatus('Klik face atau permukaan lengkung untuk Push Pull.', false);
-      else if (isBevel) setStatus('Klik edge, loop kurva, atau face pada model.', false);
-      else setStatus('Klik garis edge sudut pada model (Shift+Klik untuk banyak).', false);
-    } else if (state.mode === 'create') {
-      if (isDim) setStatus('Atur mode, sumbu W/D/H, dan offset lalu klik Pasang Dimensi (atau Enter).', false);
-      else if (isBend) setStatus('Atur sumbu, sudut (-360..360°), dan segmen lalu klik Terapkan Bend.', false);
-      else setStatus(isVec ? 'Atur ukuran & ketebalan, klik model untuk posisi, lalu Buat 3D Object.' : 'Atur nilai lalu klik Terapkan (atau tekan Enter).', false);
-    }
-
-    drawPreviewSvg();
-    updateSimpleBar();
-  }
-
-  function updateSimpleBar() {
-    const el = $('simpleBarText');
-    const sub = $('simpleBarSub');
-    if (!el || !sub) return;
-    $('btnDimClearSimple').classList.toggle('hidden', state.tab !== 'dim' || state.mode === 'edit');
-    if (state.tab === 'dim') {
-      if (state.dimKind === 'edges' && state.dimEdgeTotal) {
-        el.textContent = `● Total Edge: ${state.dimEdgeTotal} ${state.unit}`;
-      } else if (state.dimW != null) {
-        el.textContent = `● W ${state.dimW} · D ${state.dimD} · H ${state.dimH} ${state.unit}`;
-      } else {
-        el.textContent = '● Klik objek / face untuk ukur otomatis';
-      }
-      sub.textContent = (state.dimView || 'front').toUpperCase();
-    } else if (state.tab === 'guides') {
-      const g = state.guides || {};
-      el.textContent = `● Guides: ${g.aspect === 'viewport' ? 'Match Viewport' : g.aspect}`;
-      sub.textContent = g.enabled ? 'Aktif' : 'Nonaktif';
-    } else if (state.tab === 'bend') {
-      el.textContent = state.bendTargetName ? `● ${state.bendTargetName} · ${state.bendAngle}°` : '● Klik Group / Component';
-      sub.textContent = (state.bendPlane || 'xy').toUpperCase();
-    } else if (state.tab === 'vector') {
-      el.textContent = state.vecFileName ? `● ${state.vecFileName} (${state.vecPathCount} path)` : '● Pilih file vektor / gambar';
-      sub.textContent = `W ${fmt(state.vecWidth, state.unit)} ${state.unit}`;
-    } else if (state.tab === 'jpp') {
-      el.textContent = state.count ? `● ${state.count} face · ${fmt(state.jppDist, state.unit)} ${state.unit}` : '● Klik face untuk Push Pull';
-      sub.textContent = (state.jppMode || 'joint').toUpperCase();
-    } else {
-      el.textContent = state.count
-        ? `● R = ${fmt(state.radius, state.unit)} ${state.unit} · ${state.segments} seg`
-        : '● Klik edge / sudut di SketchUp';
-      sub.textContent = state.tab === 'bevel' ? 'Bevel' : 'Round';
-    }
-  }
-
+  // ---------- Messages ----------
   function setStatus(msg, isError) {
-    const el = $('statusMsg');
+    const el = $('msg');
+    clearTimeout(msgTimer);
+    if (!msg) { el.classList.add('hidden'); return; }
     el.textContent = msg;
-    el.className = 'status ' + (isError ? 'error' : (msg ? 'ok' : ''));
+    el.className = 'msg ' + (isError ? 'bad' : 'ok');
+    if (!isError) msgTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+  }
+  window.setStatus = setStatus;
+
+  // ---------- Sync from Ruby ----------
+  function syncState(next) {
+    const prevTab = state.tab;
+    state = Object.assign({}, state, next || {});
+    if (next && next.guides) state.guides = Object.assign({}, state.guides, next.guides);
+    if (isEdgeTab(state.tab)) { lastEdgeTab = state.tab; store.set('edge_tab', lastEdgeTab); }
+    if (prevTab !== state.tab && !state.hint) setStatus('');
+    if (state.hint) setStatus(state.hint, true);
+    render();
+  }
+  window.syncState = syncState;
+
+  // ---------- Render ----------
+  function setVal(el, v) {
+    if (document.activeElement === el) return;
+    el.value = v;
   }
 
-  function sendPreview() {
-    if (window.sketchup) {
-      if (state.tab === 'vector') {
-        window.sketchup.preview_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit);
-      } else if (state.tab === 'bend') {
-        window.sketchup.preview_bend(state.bendAngle, state.bendSegments, state.bendPlane);
-      } else if (state.tab === 'dim') {
-        window.sketchup.preview_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep);
-      } else {
-        const val = state.tab === 'jpp' ? state.jppDist : state.radius;
-        window.sketchup.preview(val, state.segments, state.style, state.unit);
-      }
+  function render() {
+    const t = state.tab, tool = toolOf(t), u = state.unit;
+
+    $$('#tools .tool').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
+    ['edges', 'jpp', 'bend', 'vector', 'dim', 'guides'].forEach(p => $('p-' + p).classList.toggle('hidden', p !== tool));
+    setVal($('unitSel'), u);
+    $$('[data-unit]').forEach(el => { el.textContent = unitLabel(u); });
+
+    // Generic bound controls
+    $$('[data-key][data-v]').forEach(b => {
+      const v = b.hasAttribute('data-num') ? Number(b.dataset.v) : b.dataset.v;
+      const cur = state[b.dataset.key];
+      const on = typeof v === 'number' ? Math.abs(Number(cur) - v) < 1e-9 : cur === v;
+      b.classList.toggle('on', on);
+    });
+    $$('input[type=number][data-key]').forEach(el => {
+      const k = el.dataset.key, v = state[k];
+      setVal(el, el.hasAttribute('data-int') || k === 'bendAngle' ? String(v) : fmt(v, u));
+    });
+    $$('input[type=checkbox][data-key]').forEach(el => { el.checked = !!state[el.dataset.key]; });
+    $$('input[data-live]').forEach(el => { el.checked = live; });
+    $$('[data-more]').forEach(b => {
+      const open = !!moreOpen[b.dataset.more];
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      b.querySelector('[data-more-sign]').textContent = open ? '−' : '+';
+      document.querySelector(`[data-more-body="${b.dataset.more}"]`).classList.toggle('hidden', !open);
+    });
+
+    if (tool === 'edges') renderEdges();
+    if (t === 'jpp') renderJpp();
+    if (t === 'bend') renderBend();
+    if (t === 'vector') renderVector();
+    if (t === 'dim') renderDim();
+    if (t === 'guides') renderGuides();
+
+    renderStatus();
+    renderFooter();
+    drawPlot();
+  }
+
+  function renderEdges() {
+    const bevel = state.tab === 'bevel';
+    $$('#edgeTarget button').forEach(b => b.classList.toggle('on', b.dataset.tabpick === state.tab));
+    $('edgeNote').textContent = bevel
+      ? 'Rounds the edges of a solid. Picks whole loops and handles corners where three edges meet'
+      : 'Rounds the corner between two faces, or a 2D corner where two lines meet';
+    $('pickSec').classList.toggle('hidden', !bevel);
+    const maxS = bevel ? 32 : 64;
+    $$('[data-key="segments"][data-v]').forEach(b => { b.disabled = state.style === 'chamfer' || Number(b.dataset.v) > maxS; });
+    const segField = document.querySelector('input[data-key="segments"]');
+    segField.max = maxS; segField.disabled = state.style === 'chamfer';
+    $('segSec').style.opacity = state.style === 'chamfer' ? '0.5' : '';
+
+    const r = $('radiusRange');
+    const st = stepFor('radius');
+    const maxR = state.maxRadius && state.maxRadius > 0 ? state.maxRadius * 0.99 : Math.max(100 / (UNIT_TO_MM[state.unit] || 1), state.radius * 2);
+    r.min = st; r.max = Number(maxR.toFixed(4)); r.step = st;
+    setVal(r, Math.min(Number(r.max), Math.max(st, state.radius)));
+    $('maxInfo').textContent = state.maxRadius ? `Up to ${fmt(state.maxRadius, state.unit)} ${unitLabel(state.unit)}` : '';
+    $('radiusPct').classList.toggle('hidden', !state.maxRadius);
+  }
+
+  function jppPresets() {
+    const u = state.unit;
+    if (u === 'mm') return [-20, -10, 5, 10, 20, 50];
+    if (u === 'cm') return [-2, -1, 0.5, 1, 2, 5];
+    if (u === 'm') return [-0.02, -0.01, 0.005, 0.01, 0.02, 0.05];
+    return [-1, -0.5, 0.25, 0.5, 1, 2];
+  }
+
+  function renderJpp() {
+    const chips = $('jppChips');
+    const presets = jppPresets();
+    const sig = state.unit + presets.join();
+    if (chips.dataset.sig !== sig) {
+      chips.replaceChildren(...presets.map(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip';
+        b.dataset.key = 'jppDist'; b.dataset.v = String(v); b.setAttribute('data-num', '');
+        b.textContent = (v > 0 ? '+' : '') + v;
+        return b;
+      }));
+      chips.dataset.sig = sig;
     }
-    drawPreviewSvg();
-    updateSimpleBar();
+    $$('#jppChips .chip').forEach(b => b.classList.toggle('on', Math.abs(Number(b.dataset.v) - state.jppDist) < 1e-9));
+    const big = { mm: 250, cm: 25, m: 0.25, inch: 10 }[state.unit] || 250;
+    const bound = Math.max(big, Math.abs(state.jppDist) * 1.5);
+    const r = $('jppRange');
+    r.min = -bound; r.max = bound; r.step = stepFor('jppDist');
+    setVal(r, state.jppDist);
+    $('jppDesc').textContent = {
+      joint: 'Offsets the selection as one shell, so curved faces stay joined at the seams',
+      vector: 'Moves every face the same distance along one axis',
+      normal: 'Moves each face straight out from itself',
+      follow: 'Moves along the averaged direction of the neighbouring faces'
+    }[state.jppMode] || '';
+    $('jppAxis').classList.toggle('hidden', state.jppMode !== 'vector');
   }
 
+  function renderBend() {
+    $('planeDesc').textContent = { xy: 'Red toward green', xz: 'Red toward blue', yx: 'Green toward red', yz: 'Green toward blue' }[state.bendPlane] || '';
+    setVal(document.querySelector('input[type=range][data-key="bendAngle"]'), state.bendAngle);
+  }
+
+  function renderVector() {
+    const has = !!state.vecFileName;
+    $('dropTitle').textContent = has ? `Replace ${state.vecFileName}` : 'Choose a file or drop it here';
+    const m = state.vecMode3d;
+    $('vecDepthSec').classList.toggle('hidden', !(m === 'extrude' || m === 'stroke_3d'));
+    $('vecStrokeSec').classList.toggle('hidden', m !== 'stroke_3d');
+    const ob = $('btnVecOrig');
+    ob.disabled = !state.vecOrigW;
+    ob.textContent = state.vecOrigW ? `Use original size (${fmt(state.vecOrigW, state.unit)} × ${fmt(state.vecOrigH, state.unit)} ${unitLabel(state.unit)})` : 'Use original size';
+    $('vecPageSec').classList.toggle('hidden', !(state.vecPages > 1));
+    document.querySelector('input[data-key="vecPage"]').max = Math.max(1, state.vecPages);
+    $('vecPageTotal').textContent = `of ${state.vecPages}`;
+    $('vecRasterSec').classList.toggle('hidden', !state.vecIsRaster);
+    setVal(document.querySelector('input[type=range][data-key="vecThreshold"]'), state.vecThreshold);
+    $('vecThrVal').textContent = state.vecThreshold;
+    setVal(document.querySelector('input[type=range][data-key="vecCurveSegs"]'), state.vecCurveSegs);
+    $('vecSegVal').textContent = state.vecCurveSegs + ' seg';
+  }
+
+  function dimPresetsMm() { return [50, 100, 200, 300, 500]; }
+
+  function renderDim() {
+    const chips = $('dimOffChips');
+    const sig = state.unit;
+    if (chips.dataset.sig !== sig) {
+      chips.replaceChildren(...dimPresetsMm().map(mm => {
+        const b = document.createElement('button');
+        const v = Number((mm / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
+        b.type = 'button'; b.className = 'chip';
+        b.dataset.key = 'dimOffset'; b.dataset.v = String(v); b.setAttribute('data-num', '');
+        b.textContent = fmt(v, state.unit);
+        return b;
+      }));
+      chips.dataset.sig = sig;
+    }
+    $$('#dimOffChips .chip').forEach(b => b.classList.toggle('on', Math.abs(Number(b.dataset.v) - state.dimOffset) < 1e-6));
+    $('dimAxesSec').classList.toggle('hidden', state.dimMode === 'edges');
+  }
+
+  function renderGuides() {
+    const g = state.guides || {};
+    $$('[data-g]').forEach(el => {
+      const k = el.dataset.g;
+      if (el.tagName === 'INPUT') {
+        if (el.type === 'checkbox') el.checked = !!g[k];
+        else setVal(el, g[k] != null ? g[k] : 55);
+      } else if (el.hasAttribute('data-v')) {
+        const v = el.hasAttribute('data-num') ? Number(el.dataset.v) : el.dataset.v;
+        el.classList.toggle('on', (el.hasAttribute('data-num') ? Number(g[k] || (k === 'line_width' ? 1 : 0)) : (g[k] || (k === 'aspect' ? 'viewport' : (k === 'color' ? 'cyan' : '')))) === v);
+      } else {
+        el.classList.toggle('on', !!g[k]);
+      }
+    });
+    $('spiralSec').classList.toggle('hidden', !g.spiral);
+    $('gOpVal').textContent = (g.safe_frame_opacity != null ? g.safe_frame_opacity : 55) + '%';
+    $('gOverlayNote').textContent = state.overlaySupported
+      ? 'Guides stay on screen while you orbit and pan'
+      : 'Your SketchUp version shows guides only while this tool is active';
+  }
+
+  const ASPECT_NAMES = { viewport: 'Viewport frame', '1.618:1': 'Golden frame', '1:1.618': 'Golden frame, tall' };
+  function activeGuideNames(g) {
+    return [g.thirds && 'thirds', g.center && 'center', g.diagonals && 'diagonals', g.dynamic && 'dynamic symmetry',
+      g.phi && 'phi grid', (g.tri_a || g.tri_b) && 'golden triangle', g.spiral && 'golden spiral'].filter(Boolean);
+  }
+
+  function renderStatus() {
+    const t = state.tab, m = state.mode, u = unitLabel(state.unit);
+    let title = '', hint = '', idle = m === 'pick';
+    const liveHint = live ? 'Changes update the model as you go' : 'Press Update to apply changes';
+
+    if (t === 'round') {
+      if (m === 'pick') { title = 'Click a corner edge in the model'; hint = 'Shift-click to add more corners'; }
+      else if (m === 'create') {
+        title = plural(state.count, 'corner') + ' selected';
+        const side = state.convex === true ? 'Outside corner' : (state.convex === false ? 'Inside corner' : 'Corner');
+        hint = state.angleDeg ? `${side}, ${Math.round(state.angleDeg)}°` : side;
+      } else { title = `Editing ${plural(state.count, 'round')}`; hint = liveHint; }
+    } else if (t === 'bevel') {
+      if (m === 'pick') { title = 'Click an edge, loop or face'; hint = 'Double-click takes the whole loop, Shift-click adds'; }
+      else if (m === 'create') { title = plural(state.count, 'edge') + ' selected'; hint = state.maxRadius ? `Radius can go up to ${fmt(state.maxRadius, state.unit)} ${u}` : 'Shift-click to add or remove edges'; }
+      else { title = `Editing ${plural(state.count, 'bevel')}`; hint = liveHint; }
+    } else if (t === 'jpp') {
+      if (m === 'pick') { title = 'Click a face or curved surface'; hint = 'Shift-click to add faces'; }
+      else if (m === 'create') { title = plural(state.count, 'face') + ' selected'; hint = 'Shift-click to add or remove faces'; }
+      else { title = `Editing ${plural(state.count, 'push/pull result')}`; hint = liveHint; }
+    } else if (t === 'bend') {
+      if (m === 'pick') { title = 'Click a group or component'; hint = 'Only groups and components can bend'; }
+      else { title = (m === 'edit' ? 'Editing ' : '') + (state.bendTargetName || 'Group'); hint = state.bendDims || (m === 'edit' ? liveHint : 'Set the angle, then press Bend'); }
+    } else if (t === 'vector') {
+      if (!state.vecFileName && m !== 'edit') { title = 'Choose an SVG, PDF, AI, PNG or JPG'; hint = 'You can drop a file anywhere on this panel'; idle = true; }
+      else {
+        idle = false;
+        title = (m === 'edit' ? 'Editing ' : '') + (state.vecFileName || '3D object from file');
+        const size = state.vecOrigW ? `, ${fmt(state.vecOrigW, state.unit)} × ${fmt(state.vecOrigH, state.unit)} ${u}` : '';
+        hint = m === 'edit' ? liveHint : `${plural(state.vecPathCount, 'path')}${size}`;
+      }
+    } else if (t === 'dim') {
+      if (m === 'pick') {
+        title = state.dimMode === 'edges' ? 'Click the edges to measure' : 'Click the object to measure';
+        hint = state.dimMode === 'edges' ? 'Shift-click adds more edges' : 'Group, component or face. Shift-click adds';
+      } else {
+        title = (m === 'edit' ? 'Editing ' : '') + (state.dimLabel || 'Selection');
+        if (state.dimKind === 'edges' && state.dimEdgeTotal) hint = `Total ${state.dimEdgeTotal} ${u}`;
+        else if (state.dimW != null) hint = `${state.dimW} × ${state.dimD} × ${state.dimH} ${u}`;
+      }
+    } else if (t === 'guides') {
+      const g = state.guides || {};
+      idle = !g.enabled;
+      title = g.enabled ? 'Guides are on' : 'Guides are off';
+      const names = activeGuideNames(g);
+      hint = g.enabled ? `${ASPECT_NAMES[g.aspect] || g.aspect + ' frame'}${names.length ? ', ' + names.join(', ') : ''}` : 'Turn them on to frame your shot';
+    }
+
+    $('stTitle').textContent = title;
+    $('stTitle').classList.toggle('idle', idle);
+    $('stHint').textContent = hint;
+    $('stHint').title = hint;
+    $('plot').classList.toggle('idle', idle);
+    $('btnClear').classList.toggle('hidden', t === 'guides' || m === 'pick');
+    $('gSwitch').classList.toggle('hidden', t !== 'guides');
+    $('gSwitch').querySelector('input').checked = !!(state.guides && state.guides.enabled);
+  }
+
+  function renderFooter() {
+    const t = state.tab, m = state.mode, btn = $('btnApply'), rst = $('btnRestore');
+    const styleName = { fillet: 'round', chamfer: 'chamfer', cove: 'cove' }[state.style] || 'round';
+    let label = 'Apply', enabled = m !== 'pick';
+    let restore = null;
+
+    if (t === 'round') {
+      label = m === 'pick' ? 'Select a corner first' : (m === 'edit' ? 'Update' : `Apply ${styleName} to ${plural(state.count, 'corner')}`);
+      restore = 'Make sharp';
+    } else if (t === 'bevel') {
+      label = m === 'pick' ? 'Select edges first' : (m === 'edit' ? 'Update' : `Apply ${styleName} to ${plural(state.count, 'edge')}`);
+      restore = 'Make sharp';
+    } else if (t === 'jpp') {
+      const d = (state.jppDist > 0 ? '+' : '') + fmt(state.jppDist, state.unit) + ' ' + unitLabel(state.unit);
+      label = m === 'pick' ? 'Select a face first' : (m === 'edit' ? 'Update' : `${state.jppFinishing === 'thicken' ? 'Thicken' : 'Move'} ${d}`);
+      restore = 'Undo push/pull';
+    } else if (t === 'bend') {
+      label = m === 'pick' ? 'Select a group first' : (m === 'edit' ? 'Update' : `Bend ${state.bendAngle}°`);
+      restore = 'Straighten';
+    } else if (t === 'vector') {
+      enabled = m === 'edit' || (m === 'create' && !!state.vecFileName);
+      label = !enabled ? 'Choose a file first' : (m === 'edit' ? 'Update' : 'Create 3D object');
+      restore = 'Delete object';
+    } else if (t === 'dim') {
+      label = m === 'pick' ? 'Select an object first' : (m === 'edit' ? 'Update' : 'Add dimensions');
+      restore = 'Delete';
+    } else if (t === 'guides') {
+      label = 'Save view as scene'; enabled = true;
+    }
+    btn.textContent = label;
+    btn.disabled = !enabled;
+    rst.classList.toggle('hidden', !(m === 'edit' && restore));
+    if (restore) rst.textContent = restore;
+  }
+
+  // ---------- Live drawing ----------
+  function svgEl(parent, tag, attrs, text) {
+    const n = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    if (text != null) n.textContent = text;
+    parent.appendChild(n);
+    return n;
+  }
+  const f1 = v => Number(v).toFixed(1);
+  const label = (svg, x, y, txt, opts) => svgEl(svg, 'text', Object.assign({ x, y, fill: C.text, 'font-family': 'Cascadia Mono, Consolas, monospace', 'font-size': 12 }, opts || {}), txt);
+
+  function drawPlot() {
+    const svg = $('plot');
+    svg.replaceChildren();
+    svgEl(svg, 'path', { d: 'M0 32H314M0 64H314M0 96H314M78 0V128M157 0V128M236 0V128', stroke: C.grid, fill: 'none' });
+    const t = state.tab;
+    if (isEdgeTab(t)) drawEdges(svg);
+    else if (t === 'jpp') drawJpp(svg);
+    else if (t === 'bend') drawBend(svg);
+    else if (t === 'vector') drawVector(svg);
+    else if (t === 'dim') drawDim(svg);
+    else if (t === 'guides') drawGuides(svg);
+  }
+
+  function drawEdges(svg) {
+    const ratio = state.maxRadius > 0 ? Math.min(0.9, Math.max(0.12, state.radius / state.maxRadius)) : 0.45;
+    const r = 10 + ratio * 40, X = 96, Y = 30;
+    const style = state.style;
+    const n = style === 'chamfer' ? 1 : Math.max(2, Math.min(32, state.segments));
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      if (style === 'cove') { const a = Math.PI / 2 - k * Math.PI / 2; pts.push([X + r * Math.cos(a), Y + r * Math.sin(a)]); }
+      else if (style === 'chamfer') pts.push([X + k * r, Y + r - k * r]);
+      else { const a = Math.PI + k * Math.PI / 2; pts.push([X + r + r * Math.cos(a), Y + r + r * Math.sin(a)]); }
+    }
+    svgEl(svg, 'path', { d: `M${X} 112V${f1(Y + r)} ${pts.map(p => 'L' + f1(p[0]) + ' ' + f1(p[1])).join(' ')}H232V112Z`, fill: C.fill });
+    svgEl(svg, 'path', { d: `M${X} ${f1(Y + r)}V${Y}H${f1(X + r)}`, stroke: C.muted, 'stroke-dasharray': '3 3', fill: 'none' });
+    svgEl(svg, 'path', { d: `M${X} 112V${f1(Y + r)}M${f1(X + r)} ${Y}H232`, stroke: C.text2, 'stroke-width': 1.5, fill: 'none' });
+    svgEl(svg, 'polyline', { points: pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' '), stroke: C.accent, 'stroke-width': 2, 'stroke-linejoin': 'round', fill: 'none' });
+    if (style !== 'chamfer') pts.forEach(p => svgEl(svg, 'circle', { cx: f1(p[0]), cy: f1(p[1]), r: 1.75, fill: C.accent }));
+    const mid = pts[Math.floor(pts.length / 2)];
+    const lx = X + r + 28, ly = Y + r + 26;
+    svgEl(svg, 'path', { d: `M${f1(mid[0] + 3)} ${f1(mid[1] + 3)}L${f1(lx)} ${f1(ly)}H${f1(lx + 16)}`, stroke: C.text2, fill: 'none' });
+    label(svg, f1(lx + 20), f1(ly + 4), `${style === 'chamfer' ? 'C' : 'R'} ${fmt(state.radius, state.unit)} ${unitLabel(state.unit)}`);
+    label(svg, f1(lx + 20), f1(ly + 18), style === 'chamfer' ? 'flat' : `${state.segments} seg`, { fill: C.muted, 'font-size': 11 });
+  }
+
+  function drawJpp(svg) {
+    const mm = state.jppDist * (UNIT_TO_MM[state.unit] || 1);
+    const off = Math.max(4, Math.min(28, Math.abs(mm) * 0.6 + 4)) * (state.jppDist >= 0 ? -1 : 1);
+    const base = 'M48 96Q157 24 266 96';
+    const moved = `M48 ${96 + off}Q157 ${24 + off} 266 ${96 + off}`;
+    if (state.jppFinishing === 'thicken') {
+      svgEl(svg, 'path', { d: `${base}L266 ${96 + off}Q157 ${24 + off} 48 ${96 + off}Z`, fill: C.fill });
+      svgEl(svg, 'path', { d: base, stroke: C.text2, 'stroke-width': 1.5, fill: 'none' });
+    } else {
+      svgEl(svg, 'path', { d: base, stroke: C.muted, 'stroke-dasharray': '3 3', fill: 'none' });
+    }
+    if (state.jppBorders !== 'none' && state.jppFinishing === 'thicken') {
+      svgEl(svg, 'path', { d: `M48 96V${96 + off}M266 96V${96 + off}`, stroke: C.text2, fill: 'none' });
+    }
+    svgEl(svg, 'path', { d: moved, stroke: C.accent, 'stroke-width': 2, fill: 'none' });
+    svgEl(svg, 'path', { d: `M280 96V${96 + off}M276 96H284M276 ${96 + off}H284`, stroke: C.text2, fill: 'none' });
+    label(svg, 288, f1(96 + off / 2 + 4), (state.jppDist > 0 ? '+' : '') + fmt(state.jppDist, state.unit), { 'font-size': 11 });
+  }
+
+  function drawBend(svg) {
+    const ang = Math.max(-360, Math.min(360, Number(state.bendAngle) || 0));
+    const th = ang * Math.PI / 180;
+    // Unit-length bar bent into an arc, then fitted into the drawing area
+    let pts = [];
+    if (Math.abs(th) < 1e-3) { pts = [[0, 0], [1, 0]]; }
+    else {
+      const R = 1 / Math.abs(th), dir = th > 0 ? -1 : 1;
+      const n = Math.max(2, Math.min(48, state.bendSegments));
+      for (let i = 0; i <= n; i++) { const a = Math.abs(th) * i / n; pts.push([R * Math.sin(a), dir * (R - R * Math.cos(a))]); }
+    }
+    const xs = pts.map(p => p[0]).concat([0, 1]), ys = pts.map(p => p[1]).concat([0]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const k = Math.min(170 / Math.max(1e-6, maxX - minX), 96 / Math.max(1e-6, maxY - minY));
+    const ox = 40 + (170 - (maxX - minX) * k) / 2 - minX * k, oy = 16 + (96 - (maxY - minY) * k) / 2 - minY * k;
+    const P = p => [ox + p[0] * k, oy + p[1] * k];
+    const s0 = P([0, 0]), s1 = P([1, 0]);
+    svgEl(svg, 'path', { d: `M${f1(s0[0])} ${f1(s0[1])}H${f1(s1[0])}`, stroke: C.muted, 'stroke-dasharray': '3 3', fill: 'none' });
+    svgEl(svg, 'polyline', { points: pts.map(p => P(p).map(f1).join(',')).join(' '), stroke: C.accent, 'stroke-width': 2, 'stroke-linejoin': 'round', fill: 'none' });
+    svgEl(svg, 'circle', { cx: f1(s0[0]), cy: f1(s0[1]), r: 2.5, fill: C.text2 });
+    label(svg, 246, 104, `${ang}°`);
+    label(svg, 246, 118, `${state.bendPlane[0].toUpperCase()} → ${state.bendPlane[1].toUpperCase()}`, { fill: C.muted, 'font-size': 11 });
+  }
+
+  function drawVector(svg) {
+    const paths = state.vecSvgPreview || [];
+    if (!paths.length) {
+      svgEl(svg, 'rect', { x: 117, y: 24, width: 80, height: 80, rx: 8, stroke: C.muted, 'stroke-dasharray': '3 3', fill: 'none' });
+      svgEl(svg, 'path', { d: 'M157 50v26M147 66l10 10 10-10', stroke: C.text2, 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' });
+      return;
+    }
+    const g = svgEl(svg, 'g', { transform: 'translate(-3 14)' });
+    const closedD = paths.filter(p => p.closed).map(p => p.d).join(' ');
+    const openD = paths.filter(p => !p.closed).map(p => p.d).join(' ');
+    const m = state.vecMode3d;
+    const thick = m === 'stroke_3d' ? 2.2 : 1.3;
+    if ((m === 'extrude' || m === 'stroke_3d') && closedD) {
+      const depth = Math.min(7, Math.max(1.5, (state.vecExtrude / Math.max(1e-6, state.vecWidth)) * 55));
+      svgEl(g, 'path', { d: closedD, transform: `translate(${f1(depth)} ${f1(depth)})`, fill: m === 'extrude' ? C.fill2 : 'none', 'fill-rule': 'evenodd', stroke: C.muted, 'stroke-width': 0.9 });
+    }
+    if (closedD) svgEl(g, 'path', { d: closedD, fill: (m === 'extrude' || m === 'faces_2d') ? C.fill : 'none', 'fill-rule': 'evenodd', stroke: C.accent, 'stroke-width': thick, 'stroke-linejoin': 'round' });
+    if (openD) svgEl(g, 'path', { d: openD, fill: 'none', stroke: C.accent, 'stroke-width': thick, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  }
+
+  function drawDim(svg) {
+    const u = unitLabel(state.unit);
+    if (state.dimMode === 'edges' || state.dimKind === 'edges') {
+      svgEl(svg, 'path', { d: 'M72 76H242', stroke: C.text2, 'stroke-width': 1.5, fill: 'none' });
+      svgEl(svg, 'path', { d: 'M72 54V68M242 54V68M72 60H242', stroke: C.accent, fill: 'none' });
+      label(svg, 157, 50, state.dimEdgeTotal ? `${state.dimEdgeTotal} ${u}` : `— ${u}`, { 'text-anchor': 'middle' });
+      return;
+    }
+    svgEl(svg, 'path', { d: 'M110 48L160 32L218 44L168 60Z', fill: C.fill2, stroke: C.text2 });
+    svgEl(svg, 'path', { d: 'M110 48V92L168 104V60Z', fill: C.fill, stroke: C.text2 });
+    svgEl(svg, 'path', { d: 'M168 104L218 88V44L168 60Z', fill: '#19191b', stroke: C.text2 });
+    if (state.dimMode === 'chain') svgEl(svg, 'path', { d: 'M139 54V98', stroke: C.muted, 'stroke-dasharray': '2 2', fill: 'none' });
+    if (state.dimShowX) { svgEl(svg, 'path', { d: 'M104 98L162 110', stroke: C.accent, fill: 'none' }); label(svg, 112, 124, state.dimW != null ? state.dimW : 'W', { 'font-size': 11 }); }
+    if (state.dimShowY) { svgEl(svg, 'path', { d: 'M222 94L172 110', stroke: C.accent, fill: 'none' }); label(svg, 200, 122, state.dimD != null ? state.dimD : 'D', { 'font-size': 11 }); }
+    if (state.dimShowZ) { svgEl(svg, 'path', { d: 'M230 44V88', stroke: C.accent, fill: 'none' }); label(svg, 238, 70, state.dimH != null ? state.dimH : 'H', { 'font-size': 11 }); }
+  }
+
+  function drawGuides(svg) {
+    const g = state.guides || {};
+    const colMap = { cyan: '#4fb3e8', white: '#ededed', yellow: '#e8c547', red: '#e5484d', green: '#4cc38a' };
+    const col = g.enabled ? (colMap[g.color] || C.accent) : 'rgba(237,237,237,0.25)';
+    const ratios = { viewport: 16 / 9, '16:9': 16 / 9, '1:1': 1, '4:3': 4 / 3, '5:4': 1.25, '4:5': 0.8, '3:2': 1.5, '2:3': 2 / 3, '1.618:1': 1.618, '1:1.618': 0.618, '9:16': 9 / 16 };
+    const ar = ratios[g.aspect] || 16 / 9;
+    let h = 100, w = h * ar;
+    if (w > 220) { w = 220; h = w / ar; }
+    const x0 = 157 - w / 2, y0 = 64 - h / 2;
+    svgEl(svg, 'rect', { x: f1(x0), y: f1(y0), width: f1(w), height: f1(h), rx: 2, stroke: C.text2, fill: '#19191b' });
+    const line = (x1, y1, x2, y2, dash) => svgEl(svg, 'line', Object.assign({ x1: f1(x1), y1: f1(y1), x2: f1(x2), y2: f1(y2), stroke: col }, dash ? { 'stroke-dasharray': dash } : {}));
+    if (g.thirds) [1 / 3, 2 / 3].forEach(k => { line(x0 + w * k, y0, x0 + w * k, y0 + h); line(x0, y0 + h * k, x0 + w, y0 + h * k); });
+    if (g.phi) [0.382, 0.618].forEach(k => { line(x0 + w * k, y0, x0 + w * k, y0 + h, '3 2'); line(x0, y0 + h * k, x0 + w, y0 + h * k, '3 2'); });
+    if (g.center) { line(x0 + w / 2, y0, x0 + w / 2, y0 + h, '2 2'); line(x0, y0 + h / 2, x0 + w, y0 + h / 2, '2 2'); }
+    if (g.diagonals || g.dynamic || g.tri_a) line(x0, y0, x0 + w, y0 + h);
+    if (g.diagonals || g.dynamic || g.tri_b) line(x0, y0 + h, x0 + w, y0);
+    if (g.spiral) {
+      const o = Number(g.spiral_orient || 0);
+      const sx = (o === 1 || o === 2) ? -1 : 1, sy = (o === 2 || o === 3) ? -1 : 1;
+      const cx = x0 + w / 2, cy = y0 + h / 2;
+      const P = (px, py) => `${f1(cx + sx * (px - cx))} ${f1(cy + sy * (py - cy))}`;
+      svgEl(svg, 'path', { d: `M${P(x0, y0 + h)} Q${P(x0, y0)} ${P(x0 + w * 0.62, y0)} Q${P(x0 + w, y0)} ${P(x0 + w, y0 + h * 0.62)} Q${P(x0 + w, y0 + h)} ${P(x0 + w * 0.72, y0 + h * 0.72)}`, stroke: col, 'stroke-width': 1.5, fill: 'none' });
+    }
+  }
+
+  // ---------- Sending to Ruby ----------
+  function sendPreview() {
+    const s = sk();
+    if (s) {
+      if (state.tab === 'vector') s.preview_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit);
+      else if (state.tab === 'bend') s.preview_bend(state.bendAngle, state.bendSegments, state.bendPlane);
+      else if (state.tab === 'dim') s.preview_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep);
+      else if (state.tab !== 'guides') s.preview(state.tab === 'jpp' ? state.jppDist : state.radius, state.segments, state.style, state.unit);
+    }
+  }
 
   function sendJppOptions() {
-    if (window.sketchup) {
-      window.sketchup.set_jpp_options(state.jppMode, state.jppFinishing, state.jppBorders, state.jppVecAxis, state.jppMakeGroup, state.jppSurfaceMode);
-    }
+    const s = sk();
+    if (s) s.set_jpp_options(state.jppMode, state.jppFinishing, state.jppBorders, state.jppVecAxis, state.jppMakeGroup, state.jppSurfaceMode);
   }
 
   function sendApply(coalesce) {
-    if (!window.sketchup) return;
-    if (state.tab === 'guides') {
-      window.sketchup.add_guides_scene();
-      return;
-    }
-    if (state.tab === 'dim') {
-      if (!(state.dimOffset > 0)) { setStatus('Jarak offset dimensi harus lebih dari 0.', true); return; }
-      window.sketchup.apply_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep, !!coalesce);
-    } else if (state.tab === 'bend') {
-      if (!Number.isFinite(state.bendAngle) || Math.abs(state.bendAngle) < 0.5) {
-        setStatus('Masukkan sudut lengkung minimal 0.5° (tidak boleh 0°).', true);
-        return;
-      }
-      window.sketchup.apply_bend(state.bendAngle, state.bendSegments, state.bendPlane, !!coalesce);
-    } else if (state.tab === 'vector') {
-      if (!(state.vecWidth > 0)) { setStatus('Lebar target harus lebih dari 0.', true); return; }
-      window.sketchup.apply_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit, !!coalesce);
-    } else if (state.tab === 'jpp') {
-      if (!Number.isFinite(state.jppDist) || Math.abs(state.jppDist) < 0.0001) {
-        setStatus('Masukkan jarak Push Pull tidak boleh 0.', true);
-        return;
-      }
-      window.sketchup.apply(state.jppDist, state.segments, state.style, state.unit, !!coalesce);
+    const s = sk();
+    if (!s) return;
+    const t = state.tab;
+    if (t === 'guides') { s.add_guides_scene(); return; }
+    if (state.mode === 'pick' && !(t === 'vector' && state.vecFileName)) return;
+    if (t === 'dim') {
+      if (!(state.dimOffset > 0)) { setStatus('Distance from object must be more than 0', true); return; }
+      s.apply_dim(state.dimMode, state.dimView, state.dimOffset, state.dimShowX, state.dimShowY, state.dimShowZ, state.dimPlacement, state.dimFlipSide, state.dimShowSuffix, state.unit, state.dimStep, !!coalesce);
+    } else if (t === 'bend') {
+      if (!Number.isFinite(state.bendAngle) || Math.abs(state.bendAngle) < 0.5) { setStatus('Use an angle of at least 0.5°', true); return; }
+      s.apply_bend(state.bendAngle, state.bendSegments, state.bendPlane, !!coalesce);
+    } else if (t === 'vector') {
+      if (!(state.vecWidth > 0)) { setStatus('Width must be more than 0', true); return; }
+      s.apply_vector(state.vecWidth, state.vecExtrude, state.vecStroke, state.vecMode3d, state.vecCurveSegs, state.unit, !!coalesce);
+    } else if (t === 'jpp') {
+      if (!Number.isFinite(state.jppDist) || Math.abs(state.jppDist) < 1e-4) { setStatus('Distance can’t be 0', true); return; }
+      s.apply(state.jppDist, state.segments, state.style, state.unit, !!coalesce);
     } else {
-      if (!(state.radius > 0)) { setStatus('Masukkan nilai radius lebih dari 0.', true); return; }
-      window.sketchup.apply(state.radius, state.segments, state.style, state.unit, !!coalesce);
+      if (!(state.radius > 0)) { setStatus('Radius must be more than 0', true); return; }
+      s.apply(state.radius, state.segments, state.style, state.unit, !!coalesce);
     }
   }
 
-  function maybeAutoUpdate() {
-    if (state.mode === 'edit' && $('autoUpdate').checked) sendApply(true);
+  function maybeLive() {
+    if (state.mode === 'edit' && live) sendApply(true);
   }
 
-  function drawPreviewSvg() {
-    const svg = $('plot');
-    svg.replaceChildren();
-    const ns = 'http://www.w3.org/2000/svg';
-    const el = (tag, attrs) => {
-      const n = document.createElementNS(ns, tag);
-      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
-      svg.appendChild(n);
-      return n;
-    };
+  const JPP_OPTION_KEYS = ['jppMode', 'jppVecAxis', 'jppFinishing', 'jppBorders', 'jppSurfaceMode', 'jppMakeGroup'];
 
-    if (state.tab === 'guides') {
-      const g = state.guides || {};
-      const colMap = { cyan: '#38bdf8', white: '#f8fafc', yellow: '#facc15', red: '#f87171', green: '#34d399' };
-      const strokeCol = g.enabled ? (colMap[g.color] || '#38bdf8') : '#475569';
-      const ratios = { viewport: 16 / 9, '16:9': 16 / 9, '1:1': 1, '4:3': 4 / 3, '5:4': 1.25, '4:5': 0.8, '3:2': 1.5, '2:3': 2 / 3, '1.618:1': 1.618, '1:1.618': 0.618, '9:16': 9 / 16 };
-      const r = ratios[g.aspect] || (16 / 9);
-      const boxH = 74;
-      const boxW = Math.min(138, Math.round(boxH * r));
-      const realH = Math.min(boxH, Math.round(boxW / r));
-      const x0 = 166 + (138 - boxW) / 2;
-      const y0 = (92 - realH) / 2;
-
-      el('rect', { x: 166, y: 9, width: 138, height: 74, fill: '#0b0e14', stroke: '#2c3547', 'stroke-width': 1 });
-      el('rect', { x: x0, y: y0, width: boxW, height: realH, fill: '#141923', stroke: strokeCol, 'stroke-width': 1.3 });
-      if (g.thirds) {
-        [1 / 3, 2 / 3].forEach(f => {
-          el('line', { x1: x0 + boxW * f, y1: y0, x2: x0 + boxW * f, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1 });
-          el('line', { x1: x0, y1: y0 + realH * f, x2: x0 + boxW, y2: y0 + realH * f, stroke: strokeCol, 'stroke-width': 1 });
-        });
-      }
-      if (g.phi) {
-        [0.382, 0.618].forEach(f => {
-          el('line', { x1: x0 + boxW * f, y1: y0, x2: x0 + boxW * f, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1, 'stroke-dasharray': '3 2' });
-          el('line', { x1: x0, y1: y0 + realH * f, x2: x0 + boxW, y2: y0 + realH * f, stroke: strokeCol, 'stroke-width': 1, 'stroke-dasharray': '3 2' });
-        });
-      }
-      if (g.center) {
-        el('line', { x1: x0 + boxW / 2, y1: y0, x2: x0 + boxW / 2, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 0.9, 'stroke-dasharray': '2 2' });
-        el('line', { x1: x0, y1: y0 + realH / 2, x2: x0 + boxW, y2: y0 + realH / 2, stroke: strokeCol, 'stroke-width': 0.9, 'stroke-dasharray': '2 2' });
-      }
-      if (g.diagonals || g.dynamic || g.tri_a) {
-        el('line', { x1: x0, y1: y0, x2: x0 + boxW, y2: y0 + realH, stroke: strokeCol, 'stroke-width': 1 });
-      }
-      if (g.diagonals || g.dynamic || g.tri_b) {
-        el('line', { x1: x0, y1: y0 + realH, x2: x0 + boxW, y2: y0, stroke: strokeCol, 'stroke-width': 1 });
-      }
-      if (g.spiral) {
-        el('path', {
-          d: `M ${x0} ${y0 + realH} Q ${x0} ${y0} ${x0 + boxW * 0.62} ${y0} Q ${x0 + boxW} ${y0} ${x0 + boxW} ${y0 + realH * 0.62} Q ${x0 + boxW} ${y0 + realH} ${x0 + boxW * 0.72} ${y0 + realH * 0.72}`,
-          fill: 'none', stroke: strokeCol, 'stroke-width': 1.5
-        });
-      }
-
-      const activeNames = [
-        g.thirds && 'Thirds', g.phi && 'Phi', g.center && 'Center', g.diagonals && 'Diag',
-        g.dynamic && 'Dynamic', g.tri_a && 'Tri\\', g.tri_b && 'Tri/', g.spiral && 'Spiral'
-      ].filter(Boolean);
-      const t1 = el('text', { x: 14, y: 28, fill: '#edf2f7', 'font-size': 12.5, 'font-weight': 700 });
-      t1.textContent = g.aspect === 'viewport' ? 'Match Viewport' : `Rasio ${g.aspect}`;
-      const t2 = el('text', { x: 14, y: 48, fill: '#94a3b8', 'font-size': 11 });
-      t2.textContent = activeNames.length ? activeNames.slice(0, 3).join(' · ') : 'Belum ada grid aktif';
-      const t3 = el('text', { x: 14, y: 68, fill: g.enabled ? '#6ee7b7' : '#94a3b8', 'font-size': 11, 'font-weight': 600 });
-      t3.textContent = g.enabled ? 'Overlay Aktif' : 'Overlay Nonaktif';
+  // phase: 'input' while dragging/typing, 'commit' when the value is settled
+  function changed(key, phase) {
+    const s = sk();
+    if (key === 'pickMode') { if (s) s.set_pick_mode(state.pickMode); render(); return; }
+    if (key === 'dimView') { if (s) s.set_dim_view(state.dimView); render(); return; }
+    if (key === 'dimWholeObj') { if (s) s.set_dim_whole_obj(state.dimWholeObj); render(); return; }
+    if (key === 'vecPage') { if (phase === 'commit' && s) s.reload_vector_page(state.vecPage, state.vecCurveSegs); render(); return; }
+    if (key === 'vecThreshold' || key === 'vecInvert') {
+      if (phase === 'commit' && s && state.vecFileName) s.reload_raster_options(state.vecThreshold, state.vecInvert, state.vecCurveSegs);
+      render(); return;
+    }
+    if (key === 'vecCurveSegs') {
+      if (phase === 'commit' && s && state.vecFileName) s.reload_vector_page(state.vecPage, state.vecCurveSegs);
+      render();
+      if (phase === 'commit') maybeLive();
       return;
     }
-
-    if (state.tab === 'dim') {
-      // Right architectural diagram
-      el('rect', { x: 196, y: 22, width: 78, height: 48, fill: 'rgba(56,189,248,0.12)', stroke: '#64748b', 'stroke-width': 1.5 });
-      if (state.dimMode === 'chain') {
-        el('line', { x1: 222, y1: 22, x2: 222, y2: 46, stroke: '#475569', 'stroke-width': 1 });
-        el('line', { x1: 248, y1: 22, x2: 248, y2: 46, stroke: '#475569', 'stroke-width': 1 });
-        el('line', { x1: 196, y1: 13, x2: 274, y2: 13, stroke: '#38bdf8', 'stroke-width': 1.6 });
-        [196, 222, 248, 274].forEach(x => el('line', { x1: x, y1: 10, x2: x, y2: 20, stroke: '#94a3b8', 'stroke-width': 1 }));
-      }
-      if (state.dimShowX || state.dimMode === 'edges') {
-        el('line', { x1: 196, y1: 80, x2: 274, y2: 80, stroke: '#38bdf8', 'stroke-width': 2 });
-        el('line', { x1: 196, y1: 72, x2: 196, y2: 83, stroke: '#94a3b8', 'stroke-width': 1 });
-        el('line', { x1: 274, y1: 72, x2: 274, y2: 83, stroke: '#94a3b8', 'stroke-width': 1 });
-      }
-      if (state.dimShowY && state.dimMode !== 'edges') {
-        el('line', { x1: 286, y1: 22, x2: 286, y2: 70, stroke: '#38bdf8', 'stroke-width': 2 });
-        el('line', { x1: 277, y1: 22, x2: 289, y2: 22, stroke: '#94a3b8', 'stroke-width': 1 });
-        el('line', { x1: 277, y1: 70, x2: 289, y2: 70, stroke: '#94a3b8', 'stroke-width': 1 });
-      }
-
-      // Left live measured readout
-      const t1 = el('text', { x: 14, y: 27, fill: '#edf2f7', 'font-size': 12.5, 'font-weight': 700 });
-      const t2 = el('text', { x: 14, y: 47, fill: '#94a3b8', 'font-size': 11.5 });
-      const t3 = el('text', { x: 14, y: 67, fill: '#38bdf8', 'font-size': 11.5, 'font-weight': 600 });
-
-      if (state.dimKind === 'edges' && state.dimEdgeTotal) {
-        t1.textContent = `Total: ${state.dimEdgeTotal} ${state.unit}`;
-        t2.textContent = state.dimLabel || 'Mode Per Edge';
-        t3.textContent = `Offset ${fmt(state.dimOffset, state.unit)} ${state.unit}`;
-      } else if (state.dimW != null) {
-        t1.textContent = `W: ${state.dimW} · D: ${state.dimD} ${state.unit}`;
-        t2.textContent = `Tinggi (H): ${state.dimH} ${state.unit}`;
-        t3.textContent = state.dimMode === 'chain' && (state.dimChainX > 1 || state.dimChainY > 1)
-          ? `Rincian: ${state.dimChainX}×${state.dimChainY} segmen`
-          : `Offset ${fmt(state.dimOffset, state.unit)} ${state.unit}`;
-      } else {
-        t1.textContent = 'Info Ukuran Otomatis';
-        t2.textContent = state.dimMode === 'edges' ? 'Klik Edge di model' : 'Klik Group / Component';
-        t3.textContent = 'Siap Screenshot Client';
-      }
-      return;
-    }
-
-    if (state.tab === 'bend') {
-      const ang = Math.max(-360, Math.min(360, Number(state.bendAngle) || 0));
-      const sign = ang >= 0 ? -1 : 1;
-      const baseY = ang >= 0 ? 74 : 20;
-      const absA = Math.abs(ang);
-      const lift = Math.min(48, (absA / 180) * 44);
-      const ctrlY = baseY + sign * lift;
-      const endY = absA > 180 ? baseY + sign * (48 - (absA - 180) * 0.14) : ctrlY;
-      el('line', { x1: 148, y1: baseY, x2: 294, y2: baseY, stroke: '#475569', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
-      const segs = Math.min(18, Math.max(2, Number(state.bendSegments) || 12));
-      const pts = [];
-      for (let i = 0; i <= segs; i++) {
-        const t = i / segs;
-        const x = (1 - t) * (1 - t) * 148 + 2 * (1 - t) * t * 221 + t * t * 290;
-        const y = (1 - t) * (1 - t) * baseY + 2 * (1 - t) * t * ctrlY + t * t * endY;
-        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-      }
-      el('polyline', {
-        points: pts.join(' '),
-        fill: 'none',
-        stroke: '#38bdf8',
-        'stroke-width': 3.5,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round'
-      });
-      const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
-      t1.textContent = `${ang}° · ${state.bendPlane.toUpperCase()}`;
-      const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
-      t2.textContent = `${state.bendSegments} segmen iris`;
-      const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
-      t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Cage Preview' : 'TrueBend 3D');
-      return;
-    }
-
-    if (state.tab === 'vector') {
-      if (state.vecSvgPreview && state.vecSvgPreview.length > 0) {
-        const closedD = state.vecSvgPreview.filter(p => p.closed).map(p => p.d).join(' ');
-        const openD = state.vecSvgPreview.filter(p => !p.closed).map(p => p.d).join(' ');
-        const showExt = state.vecMode3d === 'extrude' || state.vecMode3d === 'stroke_3d';
-        const showFill = state.vecMode3d === 'extrude' || state.vecMode3d === 'faces_2d';
-
-        if (showExt && closedD) {
-          const depthPx = Math.min(7, Math.max(1.5, (state.vecExtrude / Math.max(1, state.vecWidth)) * 55));
-          el('path', {
-            d: closedD,
-            transform: `translate(${depthPx.toFixed(1)}, ${depthPx.toFixed(1)})`,
-            fill: 'rgba(37, 99, 235, 0.28)',
-            'fill-rule': 'evenodd',
-            stroke: '#475569',
-            'stroke-width': 0.9,
-            'stroke-linejoin': 'round'
-          });
-        }
-        if (closedD) {
-          el('path', {
-            d: closedD,
-            fill: showFill ? 'rgba(56, 189, 248, 0.24)' : 'none',
-            'fill-rule': 'evenodd',
-            stroke: '#38bdf8',
-            'stroke-width': state.vecMode3d === 'stroke_3d' ? 2.4 : 1.3,
-            'stroke-linejoin': 'round'
-          });
-        }
-        if (openD) {
-          el('path', {
-            d: openD,
-            fill: 'none',
-            stroke: '#38bdf8',
-            'stroke-width': state.vecMode3d === 'stroke_3d' ? 2.4 : 1.3,
-            'stroke-linecap': 'round',
-            'stroke-linejoin': 'round'
-          });
-        }
-      } else {
-        const t = el('text', { x: 160, y: 50, fill: '#64748b', 'font-size': 12, 'text-anchor': 'middle' });
-        t.textContent = 'Pratinjau vektor SVG / PDF / AI';
-      }
-      return;
-    }
-
-    if (state.tab === 'jpp') {
-      const dSign = state.jppDist >= 0 ? -1 : 1;
-      const off = Math.min(24, Math.max(8, Math.abs(state.jppDist) * 0.45)) * dSign;
-      const basePath = 'M 155 64 Q 210 28 285 58';
-      const offPath = `M 155 ${64 + off} Q 210 ${28 + off} 285 ${58 + off}`;
-      if (state.jppFinishing === 'thicken' || state.jppBorders !== 'none') {
-        el('path', {
-          d: `M 155 64 Q 210 28 285 58 L 285 ${58 + off} Q 210 ${28 + off} 155 ${64 + off} Z`,
-          fill: 'rgba(56,189,248,0.16)',
-          stroke: state.jppBorders === 'none' ? 'none' : '#38bdf8',
-          'stroke-width': 1.5
-        });
-      }
-      el('path', { d: basePath, fill: 'none', stroke: state.jppFinishing === 'thicken' ? '#94a3b8' : '#475569', 'stroke-width': 2, 'stroke-dasharray': state.jppFinishing === 'thicken' ? '' : '4 3' });
-      el('path', { d: offPath, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.6, 'stroke-linecap': 'round' });
-
-      const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
-      t1.textContent = (state.jppDist >= 0 ? '+' : '') + fmt(state.jppDist, state.unit) + ' ' + state.unit;
-      const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
-      t2.textContent = `${state.jppMode.toUpperCase()} · ${state.jppFinishing === 'thicken' ? 'Solid' : 'Geser'}`;
-      const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
-      t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Preview 3D' : 'Tab Push Pull');
-      return;
-    }
-
-    if (state.tab === 'bevel') {
-      const cx = 215, cy = 18, arm = 60;
-      const ratio = state.maxRadius && state.maxRadius > 0
-        ? Math.min(0.86, Math.max(0.12, state.radius / state.maxRadius))
-        : 0.44;
-      const r = arm * 0.68 * ratio;
-      const p1x = cx - r, p1y = cy, p2x = cx, p2y = cy + r;
-
-      el('path', { d: `M ${cx - arm} ${cy} L ${cx} ${cy} L ${cx} ${cy + arm}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
-
-      const pts = [];
-      const segs = state.style === 'chamfer' ? 1 : Math.min(18, Math.max(2, state.segments));
-      if (state.style === 'chamfer') {
-        pts.push([p1x, p1y], [p2x, p2y]);
-      } else if (state.style === 'cove') {
-        for (let i = 0; i <= segs; i++) {
-          const a = Math.PI - (Math.PI / 2) * (i / segs);
-          pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
-        }
-      } else {
-        const ccx = cx - r, ccy = cy + r;
-        for (let i = 0; i <= segs; i++) {
-          const a = -Math.PI / 2 + (Math.PI / 2) * (i / segs);
-          pts.push([ccx + Math.cos(a) * r, ccy + Math.sin(a) * r]);
-        }
-      }
-
-      const curveD = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-      const fullD = `M ${cx - arm} ${cy} L ${p1x} ${p1y} ${curveD.replace(/^M/, 'L')} L ${cx} ${cy + arm}`;
-      el('path', { d: `${fullD} L ${cx - arm} ${cy + arm} Z`, fill: 'rgba(56,189,248,0.14)', stroke: 'none' });
-      el('path', { d: fullD, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-      pts.forEach(p => el('circle', { cx: p[0], cy: p[1], r: 2.1, fill: '#f8fafc' }));
-    } else {
-      const cx = 198, cy = 20, arm = 64;
-      const angleRad = ((state.angleDeg || 90) * Math.PI) / 180;
-      const half = angleRad / 2;
-      const leftDir = [-Math.sin(half), Math.cos(half)];
-      const rightDir = [Math.sin(half), Math.cos(half)];
-      const ax = cx + leftDir[0] * arm, ay = cy + leftDir[1] * arm;
-      const bx = cx + rightDir[0] * arm, by = cy + rightDir[1] * arm;
-
-      el('path', { d: `M ${ax} ${ay} L ${cx} ${cy} L ${bx} ${by}`, fill: 'none', stroke: '#475569', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
-
-      const ratio = state.maxRadius && state.maxRadius > 0
-        ? Math.min(0.88, Math.max(0.08, state.radius / state.maxRadius))
-        : 0.42;
-      const t = arm * 0.72 * ratio;
-      const p1x = cx + leftDir[0] * t, p1y = cy + leftDir[1] * t;
-      const p2x = cx + rightDir[0] * t, p2y = cy + rightDir[1] * t;
-
-      const pts = [];
-      const segs = state.style === 'chamfer' ? 1 : Math.min(20, Math.max(2, state.segments));
-      if (state.style === 'chamfer') {
-        pts.push([p1x, p1y], [p2x, p2y]);
-      } else if (state.style === 'cove') {
-        const a1 = Math.atan2(p1y - cy, p1x - cx), a2 = Math.atan2(p2y - cy, p2x - cx);
-        let da = a2 - a1; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
-        for (let i = 0; i <= segs; i++) {
-          const a = a1 + (da * i) / segs;
-          pts.push([cx + Math.cos(a) * t, cy + Math.sin(a) * t]);
-        }
-      } else {
-        const rArc = t * Math.tan(half), ccx = cx, ccy = cy + rArc / Math.sin(half);
-        const a1 = Math.atan2(p1y - ccy, p1x - ccx), a2 = Math.atan2(p2y - ccy, p2x - ccx);
-        let da = a2 - a1; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
-        for (let i = 0; i <= segs; i++) {
-          const a = a1 + (da * i) / segs;
-          pts.push([ccx + Math.cos(a) * rArc, ccy + Math.sin(a) * rArc]);
-        }
-      }
-
-      const curveD = pts.map((p, i) => (i === 0 ? 'M ' : 'L ') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-      const fullD = `M ${ax} ${ay} L ${p1x} ${p1y} ${curveD.replace(/^M/, 'L')} L ${bx} ${by}`;
-      el('path', { d: `${fullD} L ${cx} ${cy + arm * 1.1} Z`, fill: 'rgba(56,189,248,0.14)', stroke: 'none' });
-      el('path', { d: fullD, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-      pts.forEach(p => el('circle', { cx: p[0], cy: p[1], r: 2.1, fill: '#f8fafc' }));
-    }
-
-    const t1 = el('text', { x: 14, y: 31, fill: '#e2e8f0', 'font-size': 13, 'font-weight': 700 });
-    t1.textContent = 'R = ' + fmt(state.radius, state.unit) + ' ' + state.unit;
-    const t2 = el('text', { x: 14, y: 50, fill: '#8b9bb4', 'font-size': 11 });
-    t2.textContent = state.style === 'chamfer' ? (state.tab === 'bevel' ? 'Bevel datar' : 'Chamfer datar') : `${state.segments} segmen`;
-    const t3 = el('text', { x: 14, y: 69, fill: '#38bdf8', 'font-size': 11 });
-    t3.textContent = state.mode === 'edit' ? 'Mode Edit Modular' : (state.mode === 'create' ? 'Live Preview 3D' : `Tab ${state.tab === 'bevel' ? 'Bevel' : 'Round'}`);
+    if (JPP_OPTION_KEYS.includes(key)) sendJppOptions();
+    sendPreview();
+    render();
+    if (phase === 'commit') maybeLive();
   }
 
-  document.querySelectorAll('#mainTabs button').forEach(b => {
-    b.onclick = () => {
-      if (b.dataset.tab === state.tab) return;
-      if (window.sketchup) window.sketchup.set_tab(b.dataset.tab);
-      else syncState({ tab: b.dataset.tab });
-    };
-  });
-
-  // Round / Bevel
-  document.querySelectorAll('#pickTabs button').forEach(b => {
-    b.onclick = () => {
-      state.pickMode = b.dataset.pick;
-      syncState({ pickMode: state.pickMode });
-      if (window.sketchup) window.sketchup.set_pick_mode(state.pickMode);
-    };
-  });
-
-  document.querySelectorAll('#styleTabs button').forEach(b => {
-    b.onclick = () => {
-      state.style = b.dataset.style;
-      syncState({ style: state.style });
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-
-  $('radiusNum').oninput = () => {
-    const val = $('radiusNum').valueAsNumber;
-    if (Number.isFinite(val) && val > 0) {
-      state.radius = val;
-      $('radiusRange').value = Math.min(Number($('radiusRange').max), Math.max(Number($('radiusRange').min), val));
-      sendPreview();
-    }
-  };
-  $('radiusNum').onchange = () => maybeAutoUpdate();
-  $('radiusNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
-
-  $('radiusRange').oninput = () => {
-    const val = $('radiusRange').valueAsNumber;
-    state.radius = val;
-    $('radiusNum').value = fmt(val, state.unit);
-    sendPreview();
-  };
-  $('radiusRange').onchange = () => maybeAutoUpdate();
-
-  function changeUnit(nextUnit) {
-    const scale = (UNIT_TO_MM[state.unit] || 1) / (UNIT_TO_MM[nextUnit] || 1);
-    state.radius *= scale;
-    state.jppDist *= scale;
-    state.vecWidth *= scale;
-    state.vecExtrude *= scale;
-    state.vecStroke *= scale;
-    state.dimOffset *= scale;
-    if (state.vecOrigW) state.vecOrigW *= scale;
-    if (state.vecOrigH) state.vecOrigH *= scale;
-    if (state.maxRadius) state.maxRadius *= scale;
-    state.unit = nextUnit;
-    if (nextUnit === 'm' && state.dimStep >= 1) state.dimStep = 0.01;
-    else if (nextUnit === 'mm' && state.dimStep < 0.1) state.dimStep = 1;
-    syncState(state);
-    sendPreview();
+  function validFor(key, v) {
+    if (!Number.isFinite(v)) return false;
+    if (key === 'radius' || key === 'vecWidth' || key === 'vecStroke' || key === 'dimOffset') return v > 0;
+    if (key === 'segments') return v >= 2 && v <= (state.tab === 'bevel' ? 32 : 64);
+    if (key === 'bendSegments') return v >= 2 && v <= 48;
+    if (key === 'bendAngle') return v >= -360 && v <= 360;
+    if (key === 'vecPage') return v >= 1 && v <= Math.max(1, state.vecPages);
+    return true;
   }
-  $('unitSel').onchange = () => changeUnit($('unitSel').value);
-  $('jppUnitSel').onchange = () => changeUnit($('jppUnitSel').value);
-  $('vecUnitSel').onchange = () => changeUnit($('vecUnitSel').value);
-  $('dimUnitSel').onchange = () => changeUnit($('dimUnitSel').value);
 
-  document.querySelectorAll('#radiusPresets .chip').forEach(b => {
-    b.onclick = () => {
-      if (!state.maxRadius) return;
-      state.radius = Number((state.maxRadius * Number(b.dataset.pct)).toFixed(3));
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-
-  $('segNum').oninput = () => {
-    const maxS = state.tab === 'bevel' ? 32 : 64;
-    const v = Math.round($('segNum').valueAsNumber);
-    if (Number.isInteger(v) && v >= 2 && v <= maxS) {
-      state.segments = v;
-      $('segRange').value = Math.min(state.tab === 'bevel' ? 24 : 48, v);
-      $('segLabel').textContent = v + ' seg';
-      sendPreview();
+  // ---------- Events ----------
+  document.addEventListener('click', e => {
+    const tb = e.target.closest('[data-tool]');
+    if (tb) {
+      const tool = tb.dataset.tool;
+      if (tool === toolOf(state.tab)) return;
+      const tab = tool === 'edges' ? (isEdgeTab(lastEdgeTab) ? lastEdgeTab : 'bevel') : tool;
+      setStatus('');
+      if (sk()) sk().set_tab(tab); else syncState({ tab, mode: 'pick' });
+      return;
     }
-  };
-  $('segNum').onchange = () => maybeAutoUpdate();
-
-  $('segRange').oninput = () => {
-    const v = Math.round($('segRange').valueAsNumber);
-    state.segments = v;
-    $('segNum').value = v;
-    $('segLabel').textContent = v + ' seg';
-    sendPreview();
-  };
-  $('segRange').onchange = () => maybeAutoUpdate();
-
-  document.querySelectorAll('#segPresets .chip').forEach(b => {
-    b.onclick = () => {
-      state.segments = Number(b.dataset.seg);
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-
-  // JPP
-  document.querySelectorAll('#jppModeTabs button').forEach(b => {
-    b.onclick = () => { state.jppMode = b.dataset.jmode; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
-  });
-  document.querySelectorAll('#jppVecTabs button').forEach(b => {
-    b.onclick = () => { state.jppVecAxis = b.dataset.vax; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
-  });
-  document.querySelectorAll('#jppFinTabs button').forEach(b => {
-    b.onclick = () => { state.jppFinishing = b.dataset.fin; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
-  });
-  document.querySelectorAll('#jppBordTabs button').forEach(b => {
-    b.onclick = () => { state.jppBorders = b.dataset.bord; syncState(state); sendJppOptions(); sendPreview(); maybeAutoUpdate(); };
-  });
-  $('jppSurfaceMode').onchange = () => { state.jppSurfaceMode = $('jppSurfaceMode').checked; sendJppOptions(); };
-  $('jppMakeGroup').onchange = () => { state.jppMakeGroup = $('jppMakeGroup').checked; sendJppOptions(); maybeAutoUpdate(); };
-
-  $('jppDistNum').oninput = () => {
-    const val = $('jppDistNum').valueAsNumber;
-    if (Number.isFinite(val)) {
-      state.jppDist = val;
-      $('jppDistRange').value = Math.min(Number($('jppDistRange').max), Math.max(Number($('jppDistRange').min), val));
-      sendPreview();
+    const tp = e.target.closest('[data-tabpick]');
+    if (tp) {
+      if (tp.dataset.tabpick === state.tab) return;
+      if (sk()) sk().set_tab(tp.dataset.tabpick); else syncState({ tab: tp.dataset.tabpick });
+      return;
     }
-  };
-  $('jppDistNum').onchange = () => maybeAutoUpdate();
-  $('jppDistNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
-
-  $('jppDistRange').oninput = () => {
-    const val = $('jppDistRange').valueAsNumber;
-    state.jppDist = val;
-    $('jppDistNum').value = fmt(val, state.unit);
-    sendPreview();
-  };
-  $('jppDistRange').onchange = () => maybeAutoUpdate();
-
-  document.querySelectorAll('#jppPresets .chip').forEach(b => {
-    b.onclick = () => {
-      state.jppDist = Number((Number(b.dataset.val) / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
+    const kb = e.target.closest('button[data-key][data-v]');
+    if (kb && !kb.disabled) {
+      const key = kb.dataset.key;
+      state[key] = kb.hasAttribute('data-num') ? Number(kb.dataset.v) : kb.dataset.v;
+      changed(key, 'commit');
+      return;
+    }
+    const gb = e.target.closest('button[data-g]');
+    if (gb) {
+      const key = gb.dataset.g;
+      const patch = {};
+      if (gb.hasAttribute('data-v')) patch[key] = gb.hasAttribute('data-num') ? Number(gb.dataset.v) : gb.dataset.v;
+      else patch[key] = !(state.guides || {})[key];
+      if (key === 'spiral_orient') patch.spiral = true;
+      if (patch[key] !== false) patch.enabled = true;
+      pushGuides(patch);
+      return;
+    }
+    const st = e.target.closest('[data-stepkey]');
+    if (st) {
+      const key = st.dataset.stepkey;
+      let v = Number(state[key]) + Number(st.dataset.dir) * stepFor(key);
+      v = Number(v.toFixed(6));
+      if (key === 'radius') v = Math.max(stepFor(key), v);
+      if (key === 'bendAngle') v = Math.max(-360, Math.min(360, v));
+      if (!validFor(key, v)) return;
+      state[key] = v;
+      changed(key, 'commit');
+      return;
+    }
+    const pct = e.target.closest('[data-pct]');
+    if (pct && state.maxRadius) {
+      state.radius = Number((state.maxRadius * Number(pct.dataset.pct)).toFixed(4));
+      changed('radius', 'commit');
+      return;
+    }
+    const mb = e.target.closest('[data-more]');
+    if (mb) { moreOpen[mb.dataset.more] = !moreOpen[mb.dataset.more]; render(); }
   });
 
-  // Vector 3D (Click + Drag & Drop)
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.matches('input[data-live]')) return;
+    if (el.matches('input[data-g]') && el.type === 'range') {
+      $('gOpVal').textContent = el.value + '%';
+      return;
+    }
+    if (!el.matches('input[data-key]') || el.type === 'checkbox') return;
+    const key = el.dataset.key;
+    let v = el.valueAsNumber;
+    if (el.hasAttribute('data-int') || el.type === 'range' && (key === 'vecThreshold' || key === 'vecCurveSegs')) v = Math.round(v);
+    if (!validFor(key, v)) return;
+    state[key] = v;
+    changed(key, 'input');
+  });
+
+  document.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('input[data-live]')) { live = el.checked; store.set('live', live ? '1' : '0'); render(); return; }
+    if (el.id === 'unitSel') { changeUnit(el.value); return; }
+    if (el.matches('input[data-g]')) {
+      const k = el.dataset.g;
+      const patch = { [k]: el.type === 'checkbox' ? el.checked : Math.round(el.valueAsNumber) };
+      if (k !== 'enabled' && patch[k] !== false) patch.enabled = true;
+      pushGuides(patch);
+      return;
+    }
+    if (!el.matches('input[data-key]')) return;
+    const key = el.dataset.key;
+    if (el.type === 'checkbox') { state[key] = el.checked; changed(key, 'commit'); return; }
+    let v = el.valueAsNumber;
+    if (el.hasAttribute('data-int') || (el.type === 'range' && (key === 'vecThreshold' || key === 'vecCurveSegs'))) v = Math.round(v);
+    if (!validFor(key, v)) { render(); return; }
+    state[key] = v;
+    changed(key, 'commit');
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT') return;
+      e.preventDefault();
+      if (e.target.matches('input[type=number]')) {
+        e.target.dispatchEvent(new Event('change', { bubbles: true }));
+        if (state.mode === 'edit' && live) return; // the change event already updated the model
+      }
+      sendApply(state.mode === 'edit');
+    } else if (e.key === 'Escape') {
+      if (state.tab !== 'guides' && state.mode !== 'pick' && sk()) sk().clear();
+    }
+  });
+
+  function changeUnit(next) {
+    if (!UNIT_TO_MM[next] || next === state.unit) return;
+    const k = (UNIT_TO_MM[state.unit] || 1) / UNIT_TO_MM[next];
+    ['radius', 'jppDist', 'vecWidth', 'vecExtrude', 'vecStroke', 'dimOffset'].forEach(key => { state[key] = Number((state[key] * k).toFixed(6)); });
+    ['vecOrigW', 'vecOrigH', 'maxRadius'].forEach(key => { if (state[key]) state[key] *= k; });
+    state.unit = next;
+    if (next === 'm' && state.dimStep >= 1) state.dimStep = 0.01;
+    else if (next === 'mm' && state.dimStep < 0.1) state.dimStep = 1;
+    sendPreview();
+    render();
+    maybeLive();
+  }
+
+  function pushGuides(patch) {
+    state.guides = Object.assign({}, state.guides || {}, patch);
+    if (sk()) sk().update_guides(JSON.stringify(state.guides));
+    render();
+  }
+
+  $('btnApply').onclick = () => sendApply(false);
+  $('btnRestore').onclick = () => { if (sk()) sk().restore(); };
+  $('btnClear').onclick = () => { if (sk()) sk().clear(); };
+  $('btnGuidesOff').onclick = () => { if (sk()) sk().reset_guides(); else pushGuides({ enabled: false }); };
+  $('btnDimAuto').onclick = () => { if (sk()) sk().dim_auto_offset(); };
+  $('btnDimScene').onclick = () => { if (sk()) sk().add_dim_scene(); };
+  $('btnDimClearAll').onclick = () => {
+    if (!window.confirm('Remove every EXD dimension in the open context? You can undo this with Ctrl+Z.')) return;
+    if (sk()) sk().clear_all_dims();
+  };
+  $('btnVecOrig').onclick = () => {
+    if (!state.vecOrigW) return;
+    state.vecWidth = state.vecOrigW;
+    changed('vecWidth', 'commit');
+  };
+
+  // ---------- File picking and drag & drop ----------
   const dropBtn = $('btnPickFile');
-  dropBtn.onclick = () => { if (window.sketchup) window.sketchup.pick_vector_file(); };
+  dropBtn.onclick = () => { if (sk()) sk().pick_vector_file(); };
 
   function handleDroppedFile(file) {
     if (!file) return;
     const ext = (file.name.split('.').pop() || '').toLowerCase();
-    if (!['svg', 'pdf', 'ai', 'png', 'jpg', 'jpeg', 'bmp'].includes(ext)) {
-      setStatus('Format tidak didukung. Tarik file .svg, .pdf, .ai, .png, atau .jpg.', true);
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      setStatus('Ukuran file terlalu besar (maksimal 15 MB).', true);
-      return;
-    }
-    setStatus(`Memproses ${file.name}...`, false);
+    if (!['svg', 'pdf', 'ai', 'png', 'jpg', 'jpeg', 'bmp'].includes(ext)) { setStatus('That file type isn’t supported. Use SVG, PDF, AI, PNG or JPG', true); return; }
+    if (file.size > 15 * 1024 * 1024) { setStatus('The file is larger than 15 MB', true); return; }
+    setStatus(`Reading ${file.name}`, false);
     const reader = new FileReader();
-    reader.onload = () => {
-      if (window.sketchup && typeof reader.result === 'string') {
-        window.sketchup.drop_vector_file(file.name, reader.result);
-      }
-    };
-    reader.onerror = () => setStatus('Gagal membaca file yang di-drop.', true);
+    reader.onload = () => { if (sk() && typeof reader.result === 'string') sk().drop_vector_file(file.name, reader.result); };
+    reader.onerror = () => setStatus('Couldn’t read the dropped file', true);
     reader.readAsDataURL(file);
   }
 
   let dragDepth = 0;
-  function setDragHighlight(active) {
-    dropBtn.classList.toggle('drag-over', active);
-    const titleEl = $('dropTitle');
-    if (titleEl) {
-      titleEl.textContent = active ? 'Lepas File di Sini untuk Langsung Trace!' : 'Pilih atau Tarik & Lepas File di Sini';
-    }
+  const setDrag = on => { dropBtn.classList.toggle('over', on); if (on) $('dropTitle').textContent = 'Drop to import'; else render(); };
+  window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; if (state.tab !== 'vector' && sk()) sk().set_tab('vector'); setDrag(true); });
+  window.addEventListener('dragover', e => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+  window.addEventListener('dragleave', e => { e.preventDefault(); dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) setDrag(false); });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); dragDepth = 0; setDrag(false);
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) handleDroppedFile(files[0]);
+  });
+
+  // ---------- Updates ----------
+  function setUpdateUi() {
+    const b = $('btnUpdate');
+    b.disabled = updateBusy;
+    $('updDot').classList.toggle('hidden', !pendingRbzUrl);
+    const v = state.appVersion ? `v${state.appVersion}` : '';
+    b.title = pendingRbzUrl ? 'Install the new version' : `Check for updates${v ? ' (installed ' + v + ')' : ''}`;
+    $('updStrip').classList.toggle('hidden', !pendingRbzUrl);
+    $('btnInstall').disabled = updateBusy;
+    $('btnInstall').textContent = updateBusy ? 'Installing' : 'Install';
   }
 
-  window.addEventListener('dragenter', e => {
-    e.preventDefault();
-    if (state.tab === 'vector') {
-      dragDepth++;
-      setDragHighlight(true);
-    }
-  });
-  window.addEventListener('dragover', e => {
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = state.tab === 'vector' ? 'copy' : 'none';
-  });
-  window.addEventListener('dragleave', e => {
-    e.preventDefault();
-    if (state.tab === 'vector') {
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) setDragHighlight(false);
-    }
-  });
-  window.addEventListener('drop', e => {
-    e.preventDefault();
-    dragDepth = 0;
-    setDragHighlight(false);
-    if (state.tab !== 'vector') return;
-    const files = e.dataTransfer && e.dataTransfer.files;
-    if (files && files.length > 0) handleDroppedFile(files[0]);
-  });
-  $('vecPageNum').onchange = () => {
-    const p = Math.max(1, Math.round($('vecPageNum').valueAsNumber || 1));
-    state.vecPage = p;
-    if (window.sketchup) window.sketchup.reload_vector_page(p, state.vecCurveSegs);
+  $('btnUpdate').onclick = () => {
+    if (!sk() || updateBusy) return;
+    if (pendingRbzUrl) { $('btnInstall').click(); return; }
+    updateBusy = true; setUpdateUi();
+    setStatus('Checking for updates', false);
+    sk().one_click_update();
   };
-  document.querySelectorAll('#vecModeTabs button').forEach(b => {
-    b.onclick = () => {
-      state.vecMode3d = b.dataset.vmode;
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  $('btnVecOrigW').onclick = () => {
-    if (!state.vecOrigW) return;
-    state.vecWidth = state.vecOrigW;
-    syncState(state);
-    sendPreview();
-    maybeAutoUpdate();
-  };
-  $('vecWidthNum').oninput = () => {
-    const v = $('vecWidthNum').valueAsNumber;
-    if (Number.isFinite(v) && v > 0) { state.vecWidth = v; sendPreview(); }
-  };
-  $('vecWidthNum').onchange = () => maybeAutoUpdate();
-
-  $('vecExtNum').oninput = () => {
-    const v = $('vecExtNum').valueAsNumber;
-    if (Number.isFinite(v)) {
-      state.vecExtrude = v;
-      $('vecExtVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
-      $('vecExtRange').value = Math.min(Number($('vecExtRange').max), Math.max(Number($('vecExtRange').min), v));
-      sendPreview();
-    }
-  };
-  $('vecExtNum').onchange = () => maybeAutoUpdate();
-  $('vecExtRange').oninput = () => {
-    const v = $('vecExtRange').valueAsNumber;
-    state.vecExtrude = v;
-    $('vecExtNum').value = fmt(v, state.unit);
-    $('vecExtVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
-    sendPreview();
-  };
-  $('vecExtRange').onchange = () => maybeAutoUpdate();
-
-  $('vecStrokeNum').oninput = () => {
-    const v = $('vecStrokeNum').valueAsNumber;
-    if (Number.isFinite(v) && v > 0) {
-      state.vecStroke = v;
-      $('vecStrokeVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
-      $('vecStrokeRange').value = Math.min(Number($('vecStrokeRange').max), Math.max(Number($('vecStrokeRange').min), v));
-      sendPreview();
-    }
-  };
-  $('vecStrokeNum').onchange = () => maybeAutoUpdate();
-  $('vecStrokeRange').oninput = () => {
-    const v = $('vecStrokeRange').valueAsNumber;
-    state.vecStroke = v;
-    $('vecStrokeNum').value = fmt(v, state.unit);
-    $('vecStrokeVal').textContent = fmt(v, state.unit) + ' ' + state.unit;
-    sendPreview();
-  };
-  $('vecStrokeRange').onchange = () => maybeAutoUpdate();
-
-  $('vecCurveSegNum').oninput = () => {
-    const v = Math.round($('vecCurveSegNum').valueAsNumber);
-    if (Number.isInteger(v) && v >= 3 && v <= 24) {
-      state.vecCurveSegs = v;
-      $('vecCurveSegRange').value = v;
-      $('vecSegLabel').textContent = v + ' seg';
-    }
-  };
-  $('vecCurveSegNum').onchange = () => {
-    if (window.sketchup && state.vecFileName) window.sketchup.reload_vector_page(state.vecPage, state.vecCurveSegs);
-    maybeAutoUpdate();
-  };
-  $('vecCurveSegRange').oninput = () => {
-    const v = Math.round($('vecCurveSegRange').valueAsNumber);
-    state.vecCurveSegs = v;
-    $('vecCurveSegNum').value = v;
-    $('vecSegLabel').textContent = v + ' seg';
-  };
-  $('vecCurveSegRange').onchange = () => {
-    if (window.sketchup && state.vecFileName) window.sketchup.reload_vector_page(state.vecPage, state.vecCurveSegs);
-    maybeAutoUpdate();
+  $('btnInstall').onclick = () => {
+    if (!pendingRbzUrl || !sk() || updateBusy) return;
+    updateBusy = true; setUpdateUi();
+    setStatus('Downloading the update', false);
+    sk().install_update(pendingRbzUrl);
   };
 
-  $('vecThrRange').oninput = () => {
-    const v = Math.round($('vecThrRange').valueAsNumber);
-    state.vecThreshold = v;
-    $('vecThrVal').textContent = v;
-  };
-  $('vecThrRange').onchange = () => {
-    if (window.sketchup && state.vecFileName) {
-      window.sketchup.reload_raster_options(state.vecThreshold, state.vecInvert, state.vecCurveSegs);
-    }
-    maybeAutoUpdate();
-  };
-  $('vecInvertChk').onchange = () => {
-    state.vecInvert = $('vecInvertChk').checked;
-    if (window.sketchup && state.vecFileName) {
-      window.sketchup.reload_raster_options(state.vecThreshold, state.vecInvert, state.vecCurveSegs);
-    }
-    maybeAutoUpdate();
-  };
-
-  // Bend (TrueBend)
-  document.querySelectorAll('#bendPlaneTabs button').forEach(b => {
-    b.onclick = () => {
-      state.bendPlane = b.dataset.plane;
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  $('bendAngleNum').oninput = () => {
-    const v = $('bendAngleNum').valueAsNumber;
-    if (Number.isFinite(v) && v >= -360 && v <= 360) {
-      state.bendAngle = v;
-      $('bendAngleRange').value = v;
-      $('bendAngleVal').textContent = v + '°';
-      sendPreview();
-    }
-  };
-  $('bendAngleNum').onchange = () => maybeAutoUpdate();
-  $('bendAngleNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
-
-  $('bendAngleRange').oninput = () => {
-    const v = $('bendAngleRange').valueAsNumber;
-    state.bendAngle = v;
-    $('bendAngleNum').value = v;
-    $('bendAngleVal').textContent = v + '°';
-    sendPreview();
-  };
-  $('bendAngleRange').onchange = () => maybeAutoUpdate();
-
-  document.querySelectorAll('#bendAnglePresets .chip').forEach(b => {
-    b.onclick = () => {
-      state.bendAngle = Number(b.dataset.ang);
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-
-  $('bendSegNum').oninput = () => {
-    const v = Math.round($('bendSegNum').valueAsNumber);
-    if (Number.isInteger(v) && v >= 2 && v <= 48) {
-      state.bendSegments = v;
-      $('bendSegRange').value = v;
-      $('bendSegLabel').textContent = v + ' seg';
-      sendPreview();
-    }
-  };
-  $('bendSegNum').onchange = () => maybeAutoUpdate();
-
-  $('bendSegRange').oninput = () => {
-    const v = Math.round($('bendSegRange').valueAsNumber);
-    state.bendSegments = v;
-    $('bendSegNum').value = v;
-    $('bendSegLabel').textContent = v + ' seg';
-    sendPreview();
-  };
-  $('bendSegRange').onchange = () => maybeAutoUpdate();
-
-  // Dimensi (Auto-Dimensioning)
-  document.querySelectorAll('#dimViewTabs button').forEach(b => {
-    b.onclick = () => {
-      state.dimView = b.dataset.dview;
-      syncState(state);
-      if (window.sketchup) window.sketchup.set_dim_view(state.dimView);
-    };
-  });
-  document.querySelectorAll('#dimUnitTabs button').forEach(b => {
-    b.onclick = () => {
-      changeUnit(b.dataset.dunit);
-      maybeAutoUpdate();
-    };
-  });
-  document.querySelectorAll('#dimStepChips .chip').forEach(b => {
-    b.onclick = () => {
-      state.dimStep = Number(b.dataset.dstep) || 1;
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  document.querySelectorAll('#dimModeTabs button').forEach(b => {
-    b.onclick = () => {
-      state.dimMode = b.dataset.dmode;
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  document.querySelectorAll('#dimPlaceTabs button').forEach(b => {
-    b.onclick = () => {
-      state.dimPlacement = b.dataset.plc;
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  $('dimShowX').onchange = () => { state.dimShowX = $('dimShowX').checked; sendPreview(); maybeAutoUpdate(); };
-  $('dimShowY').onchange = () => { state.dimShowY = $('dimShowY').checked; sendPreview(); maybeAutoUpdate(); };
-  $('dimShowZ').onchange = () => { state.dimShowZ = $('dimShowZ').checked; sendPreview(); maybeAutoUpdate(); };
-  $('dimSuffixChk').onchange = () => { state.dimShowSuffix = $('dimSuffixChk').checked; sendPreview(); maybeAutoUpdate(); };
-  $('dimFlipChk').onchange = () => { state.dimFlipSide = $('dimFlipChk').checked; sendPreview(); maybeAutoUpdate(); };
-
-  $('dimOffNum').oninput = () => {
-    const v = $('dimOffNum').valueAsNumber;
-    if (Number.isFinite(v) && v > 0) {
-      state.dimOffset = v;
-      $('dimOffRange').value = Math.min(Number($('dimOffRange').max), Math.max(Number($('dimOffRange').min), v));
-      sendPreview();
-    }
-  };
-  $('dimOffNum').onchange = () => maybeAutoUpdate();
-  $('dimOffNum').onkeydown = e => { if (e.key === 'Enter') sendApply(state.mode === 'edit'); };
-
-  $('dimOffRange').oninput = () => {
-    const v = $('dimOffRange').valueAsNumber;
-    state.dimOffset = v;
-    $('dimOffNum').value = fmt(v, state.unit);
-    sendPreview();
-  };
-  $('dimOffRange').onchange = () => maybeAutoUpdate();
-
-  document.querySelectorAll('#dimPresets .chip[data-mm]').forEach(b => {
-    b.onclick = () => {
-      state.dimOffset = Number((Number(b.dataset.mm) / (UNIT_TO_MM[state.unit] || 1)).toFixed(3));
-      syncState(state);
-      sendPreview();
-      maybeAutoUpdate();
-    };
-  });
-  $('btnDimAutoOff').onclick = () => {
-    if (window.sketchup) window.sketchup.dim_auto_offset();
-  };
-  $('dimWholeChk').onchange = () => {
-    state.dimWholeObj = $('dimWholeChk').checked;
-    if (window.sketchup) window.sketchup.set_dim_whole_obj(state.dimWholeObj);
-  };
-  $('btnDimScene').onclick = () => {
-    if (window.sketchup) window.sketchup.add_dim_scene();
-  };
-  $('btnDimClearAll').onclick = () => {
-    if (window.sketchup) window.sketchup.clear_all_dims();
-  };
-
-  // Auto-Updater UI (GitHub 1-Klik Update)
-  $('btnQuickUpdate').onclick = () => {
-    if (!window.sketchup) return;
-    $('btnQuickUpdate').disabled = true;
-    $('btnQuickUpdate').textContent = 'Mengecek...';
-    setStatus('Mengecek pembaruan dari GitHub...', false);
-    window.sketchup.one_click_update();
-  };
-  $('btnInstallUpdate').onclick = () => {
-    if (!pendingRbzUrl || !window.sketchup) return;
-    $('btnInstallUpdate').disabled = true;
-    $('btnInstallUpdate').textContent = 'Mengunduh...';
-    $('btnQuickUpdate').disabled = true;
-    $('btnQuickUpdate').textContent = 'Mengunduh...';
-    window.sketchup.install_update(pendingRbzUrl);
-  };
-
-  window.onUpdateInfo = function(info) {
+  window.onUpdateInfo = function (info) {
     if (!info) return;
     if (info.current) state.appVersion = info.current;
-    const qbtn = $('btnQuickUpdate');
-    const banner = $('updateBanner');
-
     if (info.status === 'available' && info.rbzUrl) {
       pendingRbzUrl = info.rbzUrl;
-      qbtn.textContent = '⬇ Update v' + info.latest;
-      qbtn.classList.add('has-update');
-      $('updateBannerTitle').textContent = `Versi v${info.latest} tersedia di GitHub!`;
-      $('updateBannerNote').textContent = info.notes ? info.notes.split('\n')[0].slice(0, 65) : 'Klik Update untuk pasang otomatis.';
-      $('btnInstallUpdate').disabled = false;
-      $('btnInstallUpdate').textContent = 'Update';
-      banner.classList.remove('hidden');
+      $('updTitle').textContent = `Version ${info.latest} is available`;
+      $('updNote').textContent = '';
     } else {
       pendingRbzUrl = null;
-      qbtn.textContent = '↻ Update v' + state.appVersion;
-      qbtn.classList.remove('has-update');
-      banner.classList.add('hidden');
     }
+    setUpdateUi();
   };
 
-  window.onOneClickUpdateStage = function(res) {
+  window.onOneClickUpdateStage = function (res) {
     if (!res) return;
-    const qbtn = $('btnQuickUpdate');
     if (res.current) state.appVersion = res.current;
-
-    if (res.stage === 'downloading') {
-      qbtn.disabled = true;
-      qbtn.textContent = 'Mengunduh...';
-      setStatus(res.message, false);
-    } else if (res.stage === 'installed' || res.stage === 'up_to_date') {
-      qbtn.disabled = false;
-      qbtn.textContent = '↻ Update v' + state.appVersion;
-      qbtn.classList.remove('has-update');
-      pendingRbzUrl = null;
-      $('updateBanner').classList.add('hidden');
-      setStatus(res.message, false);
-    } else {
-      qbtn.disabled = false;
-      qbtn.textContent = pendingRbzUrl ? ('⬇ Update v' + state.appVersion) : ('↻ Update v' + state.appVersion);
-      setStatus(res.message, true);
-    }
+    if (res.stage === 'downloading') { updateBusy = true; setStatus(res.message, false); }
+    else if (res.stage === 'installed' || res.stage === 'up_to_date') { updateBusy = false; pendingRbzUrl = null; setStatus(res.message, false); }
+    else { updateBusy = false; setStatus(res.message, true); }
+    setUpdateUi();
   };
 
-  window.onUpdateInstallResult = function(ok, msg) {
-    $('btnInstallUpdate').disabled = false;
-    $('btnInstallUpdate').textContent = 'Update';
-    $('btnQuickUpdate').disabled = false;
-    $('btnQuickUpdate').textContent = '↻ Update v' + state.appVersion;
-    if (ok) {
-      pendingRbzUrl = null;
-      $('updateBanner').classList.add('hidden');
-      $('btnQuickUpdate').classList.remove('has-update');
-      setStatus(msg, false);
-    } else {
-      setStatus(msg, true);
-    }
+  window.onUpdateInstallResult = function (ok, msg) {
+    updateBusy = false;
+    if (ok) pendingRbzUrl = null;
+    setStatus(msg, !ok);
+    setUpdateUi();
   };
 
-  // Composition Guides
-  function pushGuidesUpdate(patch) {
-    state.guides = Object.assign({}, state.guides || {}, patch);
-    if (window.sketchup) window.sketchup.update_guides(JSON.stringify(state.guides));
-    drawPreviewSvg();
-    updateSimpleBar();
-  }
-
-
-  $('gEnabled').onchange = () => pushGuidesUpdate({ enabled: $('gEnabled').checked });
-  $('gAspectSel').onchange = () => pushGuidesUpdate({ aspect: $('gAspectSel').value, enabled: true });
-  $('gApplyCam').onchange = () => pushGuidesUpdate({ apply_camera: $('gApplyCam').checked, enabled: true });
-  $('gSafeOp').oninput = () => {
-    const v = Math.round($('gSafeOp').valueAsNumber);
-    $('gSafeOpVal').textContent = v + '%';
-    pushGuidesUpdate({ safe_frame_opacity: v });
-  };
-  [
-    ['gThirds', 'thirds'], ['gCenter', 'center'], ['gDiagonals', 'diagonals'], ['gDynamic', 'dynamic'],
-    ['gPhi', 'phi'], ['gTriA', 'tri_a'], ['gTriB', 'tri_b'], ['gSpiral', 'spiral']
-  ].forEach(([id, key]) => {
-    $(id).onchange = () => {
-      const patch = { [key]: $(id).checked };
-      if ($(id).checked) patch.enabled = true;
-      pushGuidesUpdate(patch);
-    };
-  });
-  document.querySelectorAll('#gSpiralTabs button').forEach(b => {
-    b.onclick = () => pushGuidesUpdate({ spiral_orient: Number(b.dataset.ori), spiral: true, enabled: true });
-  });
-  document.querySelectorAll('#gColorChips .chip').forEach(b => {
-    b.onclick = () => pushGuidesUpdate({ color: b.dataset.col, enabled: true });
-  });
-  document.querySelectorAll('#gWidthChips .chip').forEach(b => {
-    b.onclick = () => pushGuidesUpdate({ line_width: Number(b.dataset.lw), enabled: true });
-  });
-
-  $('btnApply').onclick = () => sendApply(false);
-  $('btnRestore').onclick = () => { if (window.sketchup) window.sketchup.restore(); };
-  $('btnClear').onclick = () => {
-    if (!window.sketchup) return;
-    if (state.tab === 'guides') window.sketchup.reset_guides();
-    else window.sketchup.clear();
-  };
-
-  $('btnDimClearSimple').onclick = () => {
-    if (window.sketchup) window.sketchup.clear_all_dims();
-  };
-
-  // Dual UI Mode (Simple vs Lengkap)
-  function setUiMode(mode) {
-    const isSimple = mode === 'simple';
-    document.body.classList.toggle('ui-simple', isSimple);
-    document.querySelectorAll('#uiModeSwitch button').forEach(b => {
-      b.classList.toggle('active', b.dataset.uimode === (isSimple ? 'simple' : 'full'));
-    });
-    try { localStorage.setItem('exd_ui_mode', isSimple ? 'simple' : 'full'); } catch (e) {}
-    updateSimpleBar();
-  }
-  document.querySelectorAll('#uiModeSwitch button').forEach(b => {
-    b.onclick = () => setUiMode(b.dataset.uimode);
-  });
-  let savedUiMode = 'simple';
-  try { savedUiMode = localStorage.getItem('exd_ui_mode') || 'simple'; } catch (e) {}
-  setUiMode(savedUiMode);
-
-  drawPreviewSvg();
-  if (window.sketchup) window.sketchup.ready();
+  render();
+  setUpdateUi();
+  if (sk()) sk().ready();
+})();
 </script>
 </body>
 </html>

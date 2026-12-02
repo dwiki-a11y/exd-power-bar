@@ -267,8 +267,8 @@ module EXDPowerBar
     end
 
     def apply_bend(parent_entities, target_ent, angle_deg, segments, bend_plane, existing_bend_id: nil)
-      raise 'Sudut lengkungan tidak boleh 0°.' if angle_deg.to_f.abs < MIN_ANGLE
-      raise 'Pilih Group atau Component untuk dibengkokkan.' unless target_ent && target_ent.valid?
+      raise 'Bend angle can’t be 0°.' if angle_deg.to_f.abs < MIN_ANGLE
+      raise 'Select a group or component to bend.' unless target_ent && target_ent.valid?
 
       if target_ent.is_a?(Sketchup::Group)
         target_ent.make_unique
@@ -277,7 +277,7 @@ module EXDPowerBar
         target_ent.make_unique if target_ent.definition.count_used_instances > 1
         ents = target_ent.definition.entities
       else
-        raise 'Objek harus berupa Group atau Component.'
+        raise 'The object must be a group or component.'
       end
 
       bend_id = existing_bend_id || "dbend_#{(Time.now.to_f * 1000).to_i}_#{rand(100_000)}"
@@ -300,7 +300,7 @@ module EXDPowerBar
       bb = info[:bounds]
       axis = bend_plane.to_s.start_with?('y') ? 'y' : 'x'
       span = axis == 'y' ? bb.height : bb.width
-      raise 'Panjang objek pada sumbu lengkungan terlalu kecil.' if span < 0.01
+      raise 'The object is too short along the bend axis.' if span < 0.01
 
       segs = segments.to_i.clamp(2, 48)
 
@@ -341,7 +341,7 @@ module EXDPowerBar
     def restore_bend(parent_entities, target_ent, bend_id)
       owner = parent_entities.parent
       rec = fetch_record(owner, bend_id)
-      raise 'Data modular Bend tidak ditemukan.' unless rec && rec['snapshot']
+      raise 'Saved bend data not found.' unless rec && rec['snapshot']
 
       ents = target_ent.is_a?(Sketchup::Group) ? target_ent.entities : target_ent.definition.entities
       restore_from_snapshot(ents, rec['snapshot'])

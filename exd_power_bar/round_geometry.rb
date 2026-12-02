@@ -197,7 +197,7 @@ module EXDPowerBar
 
     def compute_curve_points(info, radius, segments, style)
       r = radius.to_f
-      raise 'Radius harus lebih besar dari 0.' unless r > MIN_CHORD
+      raise 'Radius must be more than 0.' unless r > MIN_CHORD
       raise "Radius melebihi batas maksimum (#{Sketchup.format_length(info[:max_radius])})." if r > info[:max_radius]
 
       style = style.to_s
@@ -220,7 +220,7 @@ module EXDPowerBar
                     v_start = p_tan1 - p0
                     v_end = p_tan2 - p0
                     axis = v_start.cross(v_end)
-                    raise 'Arah sudut tidak valid untuk lengkungan.' if axis.length < 1.0e-9
+                    raise 'This corner direction can’t be rounded.' if axis.length < 1.0e-9
 
                     axis.normalize!
                     (0..seg_count).map do |k|
@@ -233,7 +233,7 @@ module EXDPowerBar
                     v_start = p_tan1 - center
                     v_end = p_tan2 - center
                     axis = v_start.cross(v_end)
-                    raise 'Radius terlalu kecil untuk membentuk busur.' if axis.length < 1.0e-9
+                    raise 'Radius is too small to make an arc.' if axis.length < 1.0e-9
 
                     axis.normalize!
                     sweep = Math::PI - angle
@@ -247,22 +247,22 @@ module EXDPowerBar
         dir = info[:edge_dir]
         bot_pts = cross_pts.map { |pt| Geom.intersect_line_plane([pt, dir], info[:plane0]) }
         top_pts = cross_pts.map { |pt| Geom.intersect_line_plane([pt, dir], info[:plane1]) }
-        raise 'Gagal memproyeksikan kurva ke bidang ujung.' if bot_pts.any?(&:nil?) || top_pts.any?(&:nil?)
+        raise 'Couldn’t project the curve onto the end faces.' if bot_pts.any?(&:nil?) || top_pts.any?(&:nil?)
 
         (0...(bot_pts.size - 1)).each do |k|
           if bot_pts[k].distance(bot_pts[k + 1]) < MIN_CHORD || top_pts[k].distance(top_pts[k + 1]) < MIN_CHORD
-            raise 'Segmen terlalu rapat untuk toleransi SketchUp. Kurangi jumlah segmen atau perbesar radius.'
+            raise 'Segments are too small for SketchUp. Use fewer segments or a larger radius.'
           end
         end
         bot_pts.each_with_index do |bp, k|
-          raise 'Bidang ujung berpotongan / terbalik pada radius ini.' if (top_pts[k] - bp).dot(dir) < MIN_CHORD
+          raise 'The end faces overlap at this radius.' if (top_pts[k] - bp).dot(dir) < MIN_CHORD
         end
 
         { kind: :edge_3d, bot_pts: bot_pts, top_pts: top_pts, style: style, segments: seg_count }
       else
         (0...(cross_pts.size - 1)).each do |k|
           if cross_pts[k].distance(cross_pts[k + 1]) < MIN_CHORD
-            raise 'Segmen terlalu rapat untuk toleransi SketchUp. Kurangi jumlah segmen atau perbesar radius.'
+            raise 'Segments are too small for SketchUp. Use fewer segments or a larger radius.'
           end
         end
         { kind: :corner_2d, arc_pts: cross_pts, style: style, segments: seg_count }
@@ -371,11 +371,11 @@ module EXDPowerBar
 
       tan_e1 = entities.add_line(bot_pts.first, top_pts.first)
       tan_e2 = entities.add_line(bot_pts.last, top_pts.last)
-      raise 'Gagal membuat garis batas tangent.' unless tan_e1 && tan_e2
+      raise 'Couldn’t create the tangent edges.' unless tan_e1 && tan_e2
 
       bot_arc = (0...(bot_pts.size - 1)).map { |k| entities.add_line(bot_pts[k], bot_pts[k + 1]) }
       top_arc = (0...(top_pts.size - 1)).map { |k| entities.add_line(top_pts[k], top_pts[k + 1]) }
-      raise 'Gagal membuat garis lengkung ujung.' if bot_arc.any?(&:nil?) || top_arc.any?(&:nil?)
+      raise 'Couldn’t create the end arcs.' if bot_arc.any?(&:nil?) || top_arc.any?(&:nil?)
 
       v0_pos = v0.position
       v1_pos = v1.position
@@ -439,13 +439,13 @@ module EXDPowerBar
       end
 
       mid_edges = (1...(bot_pts.size - 1)).map { |k| entities.add_line(bot_pts[k], top_pts[k]) }
-      raise 'Gagal membuat segmen lengkungan.' if mid_edges.any?(&:nil?)
+      raise 'Couldn’t create the arc segments.' if mid_edges.any?(&:nil?)
 
       long_edges = [tan_e1] + mid_edges + [tan_e2]
       strip_faces = []
       (0...bot_arc.size).each do |k|
         qf = entities.add_face([bot_arc[k], long_edges[k + 1], top_arc[k], long_edges[k]])
-        raise 'Gagal membentuk bidang lengkung.' unless qf
+        raise 'Couldn’t create the curved faces.' unless qf
 
         strip_faces << qf
       end
@@ -518,7 +518,7 @@ module EXDPowerBar
       face_props = { mat: face.material, bmat: face.back_material, layer: face.layer, normal: face.normal }
 
       arc_edges = (0...(arc_pts.size - 1)).map { |k| entities.add_line(arc_pts[k], arc_pts[k + 1]) }
-      raise 'Gagal membuat lengkungan 2D.' if arc_edges.any?(&:nil?)
+      raise 'Couldn’t create the 2D arc.' if arc_edges.any?(&:nil?)
 
       stub1 = vertex.edges.find { |ed| ed.other_vertex(vertex).position.distance(arc_pts.first) < 1.0e-3 }
       stub2 = vertex.edges.find { |ed| ed.other_vertex(vertex).position.distance(arc_pts.last) < 1.0e-3 }
@@ -605,7 +605,7 @@ module EXDPowerBar
 
     def restore_curve(entities, curve_id)
       record = fetch_record(entities, curve_id)
-      raise 'Data modular curve tidak ditemukan.' unless record
+      raise 'Saved round data not found.' unless record
 
       items = curve_entities(entities, curve_id)
       if record['kind'] == 'corner_2d'
@@ -625,7 +625,7 @@ module EXDPowerBar
       top_arc = edges.select { |ed| ed.get_attribute(DICT_ENTITY, 'role') == 'top_arc' }
       mid_edges = edges.select { |ed| ed.get_attribute(DICT_ENTITY, 'role') == 'mid' }
 
-      raise 'Geometri curve sudah berubah dan tidak dapat direstorasi otomatis.' unless tan1 && tan2 && !bot_arc.empty? && !top_arc.empty?
+      raise 'The rounded geometry has changed and can’t be restored.' unless tan1 && tan2 && !bot_arc.empty? && !top_arc.empty?
 
       f1 = (tan1.faces - strip_faces).first
       f2 = (tan2.faces - strip_faces).first
@@ -738,14 +738,14 @@ module EXDPowerBar
 
     def restore_corner_2d(entities, curve_id, record, items)
       arc_edges = items[:edges].select { |ed| ed.get_attribute(DICT_ENTITY, 'role') == 'arc_2d' }
-      raise 'Geometri lengkungan 2D sudah berubah.' if arc_edges.empty?
+      raise 'The 2D arc has changed.' if arc_edges.empty?
 
       face = arc_edges.flat_map(&:faces).uniq.first
       face_props = face ? { mat: face.material, bmat: face.back_material, layer: face.layer, normal: face.normal } : nil
 
       # Find the two endpoints of the arc chain
       end_verts = arc_edges.flat_map(&:vertices).group_by(&:itself).select { |_, arr| arr.size == 1 }.keys
-      raise 'Lengkungan 2D tidak memiliki 2 titik ujung yang jelas.' unless end_verts.size == 2
+      raise 'The 2D arc doesn’t have two clear end points.' unless end_verts.size == 2
 
       v_a, v_b = end_verts
       pa = v_a.position
@@ -797,10 +797,10 @@ module EXDPowerBar
       restored = restore_curve(entities, curve_id)
       if restored[:kind] == :edge_3d
         info = analyze_edge_3d(restored[:edge])
-        raise 'Edge hasil restorasi tidak dapat dianalisis ulang.' unless info
+        raise 'The restored edge can’t be read again.' unless info
       else
         info = analyze_corner_2d(restored[:vertex])
-        raise 'Sudut 2D hasil restorasi tidak dapat dianalisis ulang.' unless info
+        raise 'The restored 2D corner can’t be read again.' unless info
       end
       apply_curve(entities, info, radius, segments, style, existing_curve_id: curve_id)
     end

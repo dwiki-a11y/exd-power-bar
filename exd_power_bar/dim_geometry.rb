@@ -330,12 +330,12 @@ module EXDPowerBar
                 elsif ent.is_a?(Sketchup::Face)
                   'Face'
                 else
-                  'Objek'
+                  'Object'
                 end
               elsif valid.all? { |e| e.is_a?(Sketchup::Face) || e.is_a?(Sketchup::Edge) }
-                "Objek Utuh (#{valid.count { |e| e.is_a?(Sketchup::Face) }} face)"
+                "Whole object (#{valid.count { |e| e.is_a?(Sketchup::Face) }} faces)"
               else
-                "#{valid.size} objek dipilih"
+                "#{valid.size} objects"
               end
 
       {
@@ -405,7 +405,7 @@ module EXDPowerBar
       end
 
       total_len = segs.inject(0.0) { |acc, s| acc + s[:length] }
-      label = segs.size == 1 ? '1 edge dipilih' : "#{segs.size} edge dipilih"
+      label = segs.size == 1 ? '1 edge' : "#{segs.size} edges"
 
       {
         kind: :edges,
@@ -805,7 +805,7 @@ module EXDPowerBar
         max = num_arr(rec['max'], [0.0, 0.0, 0.0])
         {
           kind: :bounds,
-          label: rec['label'] || 'Objek',
+          label: rec['label'] || 'Object',
           min: min,
           max: max,
           size_x: (max[0] - min[0]).abs,
@@ -862,7 +862,7 @@ module EXDPowerBar
         placement: placement, dim_mode: dim_mode, dim_view: dim_view,
         flip_side: flip_side, show_suffix: show_suffix
       )
-      raise 'Tidak ada dimensi yang dapat dibuat (pastikan minimal 1 sumbu dicentang dan ukuran > 0).' if specs.empty?
+      raise 'Nothing to dimension. Turn on at least one of width, depth or height.' if specs.empty?
 
       dim_id = existing_dim_id || "ddim_#{(Time.now.to_f * 1000).to_i}_#{rand(100_000)}"
       st = dim_step.to_f > 0 ? dim_step.to_f : 1.0

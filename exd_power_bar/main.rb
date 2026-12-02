@@ -13,7 +13,7 @@ require_relative 'tool'
 module EXDPowerBar
   extend self
 
-  VERSION = '1.2.1'.freeze unless defined?(VERSION)
+  VERSION = '1.3.0'.freeze unless defined?(VERSION)
   @last_tab = 'round'
 
   def last_tab
@@ -76,16 +76,16 @@ module EXDPowerBar
 
     cmd_main = make_cmd.call(
       'EXD Power Bar',
-      'EXD Power Bar (Panel Utama)',
-      'Buka EXD Power Bar (otomatis mendeteksi seleksi atau tab terakhir).',
+      'EXD Power Bar',
+      'Open EXD Power Bar. It picks the right tool from your selection.',
       File.join(icons_dir, 'exd_24.png'),
       File.join(icons_dir, 'exd_32.png'),
       nil
     )
     cmd_round = make_cmd.call(
       'EXD Round',
-      'EXD Round (Lengkung Sudut Edge)',
-      'Klik garis edge untuk melengkungkan sudut secara modular.',
+      'EXD Round corner',
+      'Round, chamfer or cove the corner between two faces.',
       File.join(icons_dir, 'tab_round_24.png'),
       File.join(icons_dir, 'tab_round_32.png'),
       'round'
@@ -93,7 +93,7 @@ module EXDPowerBar
     cmd_bevel = make_cmd.call(
       'EXD Bevel',
       'EXD Bevel (Round Edges & Loop)',
-      'Bulatkan atau bevel tepi edge, loop kurva, dan sudut 3D.',
+      'Round or chamfer solid edges, whole loops and 3-way corners.',
       File.join(icons_dir, 'tab_bevel_24.png'),
       File.join(icons_dir, 'tab_bevel_32.png'),
       'bevel'
@@ -101,7 +101,7 @@ module EXDPowerBar
     cmd_jpp = make_cmd.call(
       'EXD Joint Push Pull',
       'EXD Joint Push Pull',
-      'Dorong atau tebalkan permukaan datar maupun lengkung secara menyatu.',
+      'Push or thicken flat and curved faces as one piece.',
       File.join(icons_dir, 'tab_jpp_24.png'),
       File.join(icons_dir, 'tab_jpp_32.png'),
       'jpp'
@@ -109,7 +109,7 @@ module EXDPowerBar
     cmd_bend = make_cmd.call(
       'EXD Bend',
       'EXD Bend (TrueBend)',
-      'Bengkokkan Group/Component secara presisi berdasarkan sudut & segmen.',
+      'Bend a group or component by an exact angle.',
       File.join(icons_dir, 'tab_bend_24.png'),
       File.join(icons_dir, 'tab_bend_32.png'),
       'bend'
@@ -117,15 +117,15 @@ module EXDPowerBar
     cmd_vec = make_cmd.call(
       'EXD Vector 3D',
       'EXD Vector 3D (SVG / PDF / AI / PNG / JPG)',
-      'Ubah file SVG, PDF, AI, PNG, atau JPG otomatis menjadi objek 3D.',
+      'Turn an SVG, PDF, AI, PNG or JPG into a 3D object.',
       File.join(icons_dir, 'tab_vector_24.png'),
       File.join(icons_dir, 'tab_vector_32.png'),
       'vector'
     )
     cmd_dim = make_cmd.call(
-      'EXD Dimensi',
-      'EXD Dimensi (Ukuran Otomatis W/D/H & Edge)',
-      'Pasang dimensi otomatis total objek (W/D/H), rincian chain, atau panjang edge.',
+      'EXD Measure',
+      'EXD Measure (automatic dimensions)',
+      'Add width, depth and height dimensions, a breakdown, or edge lengths.',
       File.join(icons_dir, 'tab_dim_24.png'),
       File.join(icons_dir, 'tab_dim_32.png'),
       'dim'
@@ -140,8 +140,8 @@ module EXDPowerBar
     )
 
     cmd_update = UI::Command.new('Update EXD Power Bar') { EXDPowerBar::Updater.run_toolbar_update }
-    cmd_update.tooltip = 'EXD Update (1-Klik Update)'
-    cmd_update.status_bar_text = 'Cek & install versi terbaru EXD Power Bar langsung (1-klik).'
+    cmd_update.tooltip = 'Update EXD Power Bar'
+    cmd_update.status_bar_text = 'Check for a new version and install it.'
     cmd_update.menu_text = 'Cek & Install Update'
     u24 = File.join(icons_dir, 'update_24.png')
     u32 = File.join(icons_dir, 'update_32.png')

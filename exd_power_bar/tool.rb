@@ -132,7 +132,7 @@ module EXDPowerBar
     def deactivate(view)
       @tool_active = false
       @hover = nil
-      show_dialog_message('Panel standby — pilih objek dengan Select Tool, lalu klik tombol/tab di panel untuk melanjutkan.', false) if dialog_open?
+      show_dialog_message('Panel is waiting. Select something with the Select tool, then click a tool in the panel.', false) if dialog_open?
       view.invalidate if view
     end
 
@@ -335,7 +335,7 @@ module EXDPowerBar
       if !targets.empty?
         enter_round_create(targets, auto_radius: true)
       else
-        @hint = 'Edge yang dipilih bukan sudut 3D antar 2 bidang (atau grup belum dibuka).'
+        @hint = 'The selected edge isn’t a corner between two faces, or its group isn’t open.'
         sync_dialog
       end
     end
@@ -490,9 +490,9 @@ module EXDPowerBar
       if edges.empty?
         clear_targets
         if !raw_valid.empty? && raw_valid.all? { |ed| ed.faces.size < 2 }
-          @hint = 'Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.'
+          @hint = 'This edge touches only one face. Close the open side first.'
         elsif !raw_valid.empty?
-          @hint = 'Edge ini datar atau tidak membentuk sudut antar 2 bidang.'
+          @hint = 'This edge is flat, there is no corner to round.'
         end
         sync_dialog
         update_status_text
@@ -516,7 +516,7 @@ module EXDPowerBar
         end
         @segments = @segments.clamp(2, 32)
       else
-        @hint = 'Pilihan edge tidak valid untuk Bevel (pastikan membatasi 2 bidang & maksimal sudut 3-arah).'
+        @hint = 'These edges can’t be beveled. Each edge needs two faces, with at most 3 edges per corner.'
       end
 
       sync_dialog
@@ -558,7 +558,7 @@ module EXDPowerBar
         @coalesce_key = nil
         @hint = nil
       else
-        @hint = 'Pilih minimal 1 face yang valid.'
+        @hint = 'Select at least one face.'
       end
 
       sync_dialog
@@ -625,7 +625,7 @@ module EXDPowerBar
         @coalesce_key = nil
         @hint = nil
       else
-        @hint = 'Group/Component ini tidak memiliki geometri yang dapat dibengkokkan.'
+        @hint = 'This group or component has nothing that can bend.'
       end
 
       sync_dialog
@@ -675,7 +675,7 @@ module EXDPowerBar
         @coalesce_key = nil
         @hint = nil
       else
-        @hint = 'Objek tidak memiliki ukuran bounding box yang valid.'
+        @hint = 'This object has no measurable size.'
       end
 
       sync_dialog
@@ -699,7 +699,7 @@ module EXDPowerBar
         @coalesce_key = nil
         @hint = nil
       else
-        @hint = 'Pilih minimal 1 garis edge yang valid.'
+        @hint = 'Select at least one edge.'
       end
 
       sync_dialog
@@ -735,8 +735,8 @@ module EXDPowerBar
     end
 
     def pick_vector_file
-      filter = 'Semua Format (*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp)|*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp|Gambar (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Vektor (*.svg;*.pdf;*.ai)|*.svg;*.pdf;*.ai|Semua File (*.*)|*.*||'
-      path = UI.openpanel('Pilih File Vektor / Gambar (SVG / PDF / AI / PNG / JPG)', '', filter)
+      filter = 'Supported files (*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp)|*.svg;*.pdf;*.ai;*.png;*.jpg;*.jpeg;*.bmp|Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|Vectors (*.svg;*.pdf;*.ai)|*.svg;*.pdf;*.ai|All files (*.*)|*.*||'
+      path = UI.openpanel('Choose a file to import (SVG, PDF, AI, PNG, JPG)', '', filter)
       return if path.nil? || path.empty?
 
       @vec_threshold = 128
@@ -747,13 +747,13 @@ module EXDPowerBar
     def handle_dropped_vector_file(filename, data_url)
       ext = File.extname(filename.to_s).downcase
       unless %w[.svg .pdf .ai .png .jpg .jpeg .bmp].include?(ext)
-        show_dialog_message('Format tidak didukung. Pilih/tarik file .svg, .pdf, .ai, .png, atau .jpg.', true)
+        show_dialog_message('That file type isn’t supported. Use SVG, PDF, AI, PNG or JPG.', true)
         return
       end
 
       raw_b64 = data_url.to_s.sub(/\Adata:[^,]*,/, '')
       bytes = raw_b64.unpack('m').first
-      raise 'Gagal membaca isi file yang di-drop.' unless bytes && !bytes.empty?
+      raise 'Couldn’t read the dropped file.' unless bytes && !bytes.empty?
 
       safe_name = File.basename(filename.to_s).gsub(/[^\w.\-]/, '_')
       safe_name = "dropped#{ext}" if safe_name.empty?
@@ -956,13 +956,13 @@ module EXDPowerBar
         when :round_target, :round_edit, :bevel_edges, :bevel_edit, :jpp_faces, :jpp_edit, :vector_edit, :bend_target, :bend_edit, :dim_obj, :dim_edge, :dim_edit
           new_hover = picked
         when :outside
-          new_hint = 'Buka grup/komponen (double-click) untuk mengedit geometri di dalamnya.'
+          new_hint = 'Double-click the group or component to edit what’s inside.'
         when :invalid_bend
-          new_hint = 'Bend hanya bekerja pada objek Group atau Component. Klik kanan -> Make Group terlebih dahulu.'
+          new_hint = 'Bend works on groups and components. Right-click and choose Make Group first.'
         when :single_face_edge
-          new_hint = 'Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.'
+          new_hint = 'This edge touches only one face. Close the open side first.'
         when :invalid
-          new_hint = 'Edge ini datar atau tidak membentuk sudut antar 2 bidang.'
+          new_hint = 'This edge is flat, there is no corner to round.'
         end
       end
 
@@ -979,16 +979,16 @@ module EXDPowerBar
       return unless picked
 
       if picked[:type] == :outside
-        show_dialog_message('Buka grup/komponen (double-click) terlebih dahulu.', true)
+        show_dialog_message('Double-click the group or component to open it first.', true)
         return
       elsif picked[:type] == :invalid_bend
-        show_dialog_message('Bend hanya bekerja pada Group atau Component (Make Group terlebih dahulu).', true)
+        show_dialog_message('Bend works on groups and components. Make a group first.', true)
         return
       elsif picked[:type] == :single_face_edge
-        show_dialog_message('Edge ini hanya menempel pada 1 bidang (sisi terbuka/bolong). Tutup dulu bidangnya agar bisa di-Bevel 3D.', true)
+        show_dialog_message('This edge touches only one face. Close the open side first.', true)
         return
       elsif picked[:type] == :invalid
-        show_dialog_message('Pilih edge sudut antara 2 bidang.', true)
+        show_dialog_message('Select an edge between two faces.', true)
         return
       end
 
@@ -1025,7 +1025,7 @@ module EXDPowerBar
       when :vector_place
         if @mode == :create && @vec_parsed
           @vec_origin = picked[:point]
-          show_dialog_message('Titik penempatan dipindahkan. Klik Buat 3D Object untuk menerapkan.', false)
+          show_dialog_message('Placement point moved. Press Create 3D object to place it there.', false)
         end
       when :round_edit
         cid = picked[:curve_id]
@@ -1110,13 +1110,16 @@ module EXDPowerBar
 
     def onKeyDown(key, _repeat, _flags, view)
       if key == 13
+        # Guides has nothing to apply; Enter used to fall through to the Edges apply and show an error.
+        return false if @tab == 'guides'
+
         if @tab == 'jpp'
           execute_apply(@jpp_dist_inch, @segments, @style, false)
         elsif @tab == 'vector'
           execute_vector_apply(false)
         elsif @tab == 'bend'
           execute_bend_apply(false)
-      elsif @tab == 'dim'
+        elsif @tab == 'dim'
           execute_dim_apply(false)
         else
           execute_apply(@radius_inch, @segments, @style, false)
@@ -1138,7 +1141,7 @@ module EXDPowerBar
           sync_dialog
           view.invalidate
         else
-          Sketchup.status_text = 'Masukkan jarak offset dimensi valid (mis. 15cm, 200mm).'
+          Sketchup.status_text = 'Enter a distance, for example 15cm or 200mm.'
         end
         return
       end
@@ -1157,7 +1160,7 @@ module EXDPowerBar
           sync_dialog
           view.invalidate
         else
-          Sketchup.status_text = 'Masukkan sudut valid (-360 s/d 360, mis. 90, -45) atau segmen (mis. 16s).'
+          Sketchup.status_text = 'Enter an angle from -360 to 360 (for example 90) or slices (for example 16s).'
         end
         return
       end
@@ -1171,7 +1174,7 @@ module EXDPowerBar
           sync_dialog
           view.invalidate
         else
-          Sketchup.status_text = 'Masukkan jarak valid (mis. 20mm, -15mm, 2cm).'
+          Sketchup.status_text = 'Enter a distance, for example 20mm, -15mm or 2cm.'
         end
         return
       end
@@ -1183,7 +1186,7 @@ module EXDPowerBar
           sync_dialog
           view.invalidate
         else
-          Sketchup.status_text = 'Masukkan tinggi extrude valid (mis. 20mm, 5cm).'
+          Sketchup.status_text = 'Enter a depth, for example 20mm or 5cm.'
         end
         return
       end
@@ -1202,7 +1205,7 @@ module EXDPowerBar
         sync_dialog
         view.invalidate
       else
-        Sketchup.status_text = 'Masukkan ukuran valid (mis. 10mm, 1cm) atau jumlah segmen (mis. 12s).'
+        Sketchup.status_text = 'Enter a radius (for example 10mm or 1cm) or segments (for example 12s).'
       end
     end
 
@@ -1798,16 +1801,16 @@ module EXDPowerBar
 
     def update_status_text
       if @tab == 'jpp'
-        Sketchup.vcb_label = 'Jarak JPP'
+        Sketchup.vcb_label = 'Distance'
         Sketchup.vcb_value = "#{format_val(@jpp_dist_inch)} #{@unit}"
       elsif @tab == 'vector'
-        Sketchup.vcb_label = 'Tinggi 3D'
+        Sketchup.vcb_label = 'Depth'
         Sketchup.vcb_value = "#{format_val(@vec_extrude_inch)} #{@unit}"
       elsif @tab == 'bend'
-        Sketchup.vcb_label = 'Sudut Bend'
+        Sketchup.vcb_label = 'Angle'
         Sketchup.vcb_value = "#{@bend_angle.round(1).to_s.sub(/\.0\z/, '')}°"
       elsif @tab == 'dim'
-        Sketchup.vcb_label = 'Offset Dimensi'
+        Sketchup.vcb_label = 'Offset'
         Sketchup.vcb_value = "#{format_val(@dim_offset_inch)} #{@unit}"
       else
         Sketchup.vcb_label = @tab == 'bevel' ? 'Offset/Radius' : 'Radius'
@@ -1817,32 +1820,32 @@ module EXDPowerBar
       if @hint
         Sketchup.status_text = @hint
       elsif @mode == :edit
-        Sketchup.status_text = "EXD Power Bar [#{@tab.upcase} · Edit Modular]: ubah nilai di panel atau klik item lain."
+        Sketchup.status_text = 'EXD Power Bar: editing. Change values in the panel or click another item.'
       elsif @mode == :create
         if @tab == 'vector'
-          Sketchup.status_text = 'Tab Vector 3D: Klik model untuk atur titik letak, atur ukuran/ketebalan di panel lalu Terapkan.'
+          Sketchup.status_text = 'EXD Import: click in the model to place it, set the size in the panel, then press Create 3D object.'
         elsif @tab == 'bend'
-          Sketchup.status_text = 'Tab Bend: Atur sumbu, sudut (-360..360°), dan segmen di panel lalu Terapkan Bend.'
-      elsif @tab == 'dim'
-          Sketchup.status_text = 'Tab Dimensi: Atur mode, sumbu W/D/H, dan offset lalu klik Pasang Dimensi (Shift+Klik = tambah).'
+          Sketchup.status_text = 'EXD Bend: set the angle and axis in the panel, then press Bend.'
+        elsif @tab == 'dim'
+          Sketchup.status_text = 'EXD Measure: set the options, then press Add dimensions. Shift-click adds objects.'
         else
           cnt = @tab == 'bevel' ? @bevel_edges.size : (@tab == 'jpp' ? @jpp_faces.size : @round_targets.size)
-          Sketchup.status_text = "EXD Power Bar [#{@tab.upcase}]: #{cnt} target dipilih. Atur nilai lalu Enter/Terapkan."
+          Sketchup.status_text = "EXD Power Bar: #{cnt} selected. Set the values, then press Enter."
         end
       elsif @tab == 'guides'
-        Sketchup.status_text = 'Tab Guides: Aktifkan grid komposisi & rasio kamera (tetap tampil saat Orbit/Pan di SU 2023+).'
+        Sketchup.status_text = 'EXD Guides: turn on composition overlays and a camera frame.'
       elsif @tab == 'dim'
-        Sketchup.status_text = 'Tab Dimensi: Klik Group/Component/Face (atau Edge pada mode Per Edge) untuk info & dimensi otomatis.'
+        Sketchup.status_text = 'EXD Measure: click a group, component or face (or edges in Each edge mode).'
       elsif @tab == 'bend'
-        Sketchup.status_text = 'Tab Bend (TrueBend): Klik Group atau Component yang ingin dibengkokkan secara modular.'
+        Sketchup.status_text = 'EXD Bend: click the group or component to bend.'
       elsif @tab == 'vector'
-        Sketchup.status_text = 'Tab Vector 3D: Klik atau Drag & Drop file (SVG/PDF/AI/PNG/JPG) ke panel.'
+        Sketchup.status_text = 'EXD Import: choose or drop an SVG, PDF, AI, PNG or JPG in the panel.'
       elsif @tab == 'jpp'
-        Sketchup.status_text = 'Tab JPP: Klik face / permukaan lengkung (Shift+Klik untuk banyak face).'
+        Sketchup.status_text = 'EXD Push/Pull: click a face or curved surface. Shift-click adds faces.'
       elsif @tab == 'bevel'
-        Sketchup.status_text = 'Tab Bevel: Klik edge / loop kurva / face untuk membulatkan atau bevel tepi.'
+        Sketchup.status_text = 'EXD Edges: click an edge, loop or face. Double-click takes the whole loop.'
       else
-        Sketchup.status_text = 'Tab Round: Klik garis edge sudut untuk melengkungkan sudut secara modular.'
+        Sketchup.status_text = 'EXD Corner: click the edge between two faces, or a 2D corner.'
       end
     end
 
@@ -1856,13 +1859,13 @@ module EXDPowerBar
       close_dialog_safely
       dialog = UI::HtmlDialog.new(
         dialog_title: 'EXD Power Bar',
-        preferences_key: 'com.exd.power_bar',
+        preferences_key: 'com.exd.power_bar.v2',
         scrollable: true,
         resizable: true,
-        width: 410,
-        height: 675,
-        min_width: 365,
-        min_height: 540,
+        width: 360,
+        height: 780,
+        min_width: 320,
+        min_height: 560,
         style: UI::HtmlDialog::STYLE_DIALOG
       )
       @dialog = dialog
@@ -1924,13 +1927,13 @@ module EXDPowerBar
 
       add_cb(dialog, 'clear_all_dims') do |_ctx|
         @op_started = false
-        @model.start_operation('Hapus Semua EXD Dimensi', true)
+        @model.start_operation('Remove all EXD dimensions', true)
         @op_started = true
         removed = DimGeometry.erase_all_exd_dims(@model.active_entities)
         @model.commit_operation
         @op_started = false
         clear_targets if @mode == :edit
-        show_dialog_message(removed > 0 ? "#{removed} dimensi EXD dihapus." : 'Tidak ada dimensi EXD di konteks aktif.', false)
+        show_dialog_message(removed > 0 ? "Removed #{removed} EXD dimension groups." : 'No EXD dimensions in the open context.', false)
         @model.active_view.invalidate
       rescue StandardError => err
         @model.abort_operation if @op_started
@@ -1940,13 +1943,13 @@ module EXDPowerBar
 
       add_cb(dialog, 'add_dim_scene') do |_ctx|
         default_name = "EXD #{@dim_view.to_s.upcase} #{@model.pages.size + 1}"
-        res = UI.inputbox(['Nama Scene:'], [default_name], 'Simpan Scene Dimensi (EXD)')
+        res = UI.inputbox(['Scene name:'], [default_name], 'Save scene (EXD Measure)')
         if res && !res[0].to_s.strip.empty?
           name = res[0].to_s.strip
-          @model.start_operation('Tambah Scene Dimensi EXD', true)
+          @model.start_operation('Add EXD dimension scene', true)
           page = @model.pages.add(name)
           @model.commit_operation
-          show_dialog_message("Scene \"#{page ? page.name : name}\" berhasil disimpan!", false)
+          show_dialog_message("Saved scene \"#{page ? page.name : name}\".", false)
         end
       end
 
@@ -1981,12 +1984,12 @@ module EXDPowerBar
       add_cb(dialog, 'reset_guides') do |_ctx|
         CompositionGuides.reset_all
         sync_dialog
-        show_dialog_message('Semua panduan komposisi & rasio kamera dimatikan.', false)
+        show_dialog_message('Guides and camera frame turned off.', false)
       end
 
       add_cb(dialog, 'add_guides_scene') do |_ctx|
         name = CompositionGuides.add_named_scene
-        show_dialog_message("Scene \"#{name}\" berhasil disimpan!", false) if name
+        show_dialog_message("Saved scene \"#{name}\".", false) if name
       end
 
       add_cb(dialog, 'apply_dim') do |_ctx, mode_val, view_val, off_val, sx, sy, sz, plc, flip, suf, unit_val, step_val, coalesce|
@@ -2147,12 +2150,12 @@ module EXDPowerBar
     end
 
     def execute_dim_apply(allow_coalesce)
-      raise 'Klik objek (Group/Component/Face) atau Edge terlebih dahulu.' unless @dim_plan
+      raise 'Click a group, component, face or edge first.' unless @dim_plan
 
       active = @model.active_entities
       if @mode == :create
         @op_started = false
-        @model.start_operation('EXD Dimensi', true)
+        @model.start_operation('EXD Measure', true)
         @op_started = true
         grp = DimGeometry.apply_dimensions(
           active, @dim_plan, @dim_offset_inch, @dim_show_x, @dim_show_y, @dim_show_z, @dim_placement,
@@ -2165,11 +2168,11 @@ module EXDPowerBar
         did = grp.get_attribute(DimGeometry::DICT_ENTITY, 'dim_id')
         @coalesce_key = [:dim, did]
         enter_dim_edit(did, grp)
-        show_dialog_message('Dimensi berhasil dipasang! Offset & opsi masih bisa diubah modular.', false)
+        show_dialog_message('Dimensions added. You can still change them here.', false)
       elsif @mode == :edit && @dim_edit_group && @dim_edit_group.valid?
         coalesce = allow_coalesce && (@coalesce_key == [:dim, @dim_edit_id])
         @op_started = false
-        @model.start_operation('Update EXD Dimensi', true, false, coalesce)
+        @model.start_operation('Update EXD dimensions', true, false, coalesce)
         @op_started = true
         grp = DimGeometry.apply_dimensions(
           active, @dim_plan, @dim_offset_inch, @dim_show_x, @dim_show_y, @dim_show_z, @dim_placement,
@@ -2182,9 +2185,9 @@ module EXDPowerBar
 
         @coalesce_key = [:dim, @dim_edit_id]
         enter_dim_edit(@dim_edit_id, grp)
-        show_dialog_message('Dimensi diperbarui!', false)
+        show_dialog_message('Dimensions updated.', false)
       else
-        raise 'Pilih objek atau Group EXD Dimensi terlebih dahulu.'
+        raise 'Select an object or EXD dimension group first.'
       end
       @model.active_view.invalidate
     rescue StandardError => err
@@ -2195,8 +2198,8 @@ module EXDPowerBar
     end
 
     def execute_bend_apply(allow_coalesce)
-      raise 'Klik objek Group atau Component terlebih dahulu.' unless @bend_target && @bend_target.valid?
-      raise 'Sudut lengkungan tidak boleh 0°.' if @bend_angle.abs < BendGeometry::MIN_ANGLE
+      raise 'Click a group or component first.' unless @bend_target && @bend_target.valid?
+      raise 'Bend angle can’t be 0°.' if @bend_angle.abs < BendGeometry::MIN_ANGLE
 
       active = @model.active_entities
       if @mode == :create
@@ -2210,7 +2213,7 @@ module EXDPowerBar
         @model.selection.clear
         @coalesce_key = [:bend, bid]
         enter_bend_edit(bid, @bend_target)
-        show_dialog_message("Objek dibengkokkan #{@bend_angle.round(1)}° (bisa diubah lagi).", false)
+        show_dialog_message("Bent #{@bend_angle.round(1)}°. You can still change it here.", false)
       elsif @mode == :edit && @bend_edit_id
         coalesce = allow_coalesce && (@coalesce_key == [:bend, @bend_edit_id])
         @op_started = false
@@ -2222,9 +2225,9 @@ module EXDPowerBar
 
         @coalesce_key = [:bend, bid]
         enter_bend_edit(bid, @bend_target)
-        show_dialog_message('Nilai Bend diperbarui!', false)
+        show_dialog_message('Bend updated.', false)
       else
-        raise 'Pilih Group atau Component untuk dibengkokkan.'
+        raise 'Select a group or component to bend.'
       end
       @model.active_view.invalidate
     rescue StandardError => err
@@ -2235,7 +2238,7 @@ module EXDPowerBar
     end
 
     def execute_vector_apply(allow_coalesce)
-      raise 'Pilih atau tarik file SVG, PDF, AI, PNG, atau JPG terlebih dahulu.' unless @vec_parsed
+      raise 'Choose or drop an SVG, PDF, AI, PNG or JPG first.' unless @vec_parsed
 
       active = @model.active_entities
       if @mode == :create
@@ -2252,11 +2255,11 @@ module EXDPowerBar
         vid = grp.get_attribute(VectorGeometry::DICT_ENTITY, 'vec_id')
         @coalesce_key = [:vector, vid]
         enter_vector_edit(vid, grp)
-        show_dialog_message('Objek 3D berhasil dibuat dari vektor! Nilai masih bisa diubah-ubah.', false)
+        show_dialog_message('3D object created. You can still change it here.', false)
       elsif @mode == :edit && @vec_edit_group && @vec_edit_group.valid?
         coalesce = allow_coalesce && (@coalesce_key == [:vector, @vec_edit_id])
         @op_started = false
-        @model.start_operation('Update Dwiki Vector 3D', true, false, coalesce)
+        @model.start_operation('Update EXD Vector 3D', true, false, coalesce)
         @op_started = true
         grp = VectorGeometry.build_group(active, @vec_parsed, @vec_width_inch, @vec_extrude_inch, @vec_stroke_inch, @vec_mode_3d,
                                          existing_vec_id: @vec_edit_id, existing_group: @vec_edit_group)
@@ -2265,9 +2268,9 @@ module EXDPowerBar
 
         @coalesce_key = [:vector, @vec_edit_id]
         enter_vector_edit(@vec_edit_id, grp)
-        show_dialog_message('Objek Vector 3D diperbarui!', false)
+        show_dialog_message('3D object updated.', false)
       else
-        raise 'Grup Vector 3D tidak ditemukan. Klik Pilih File untuk membuat baru.'
+        raise 'The imported object is gone. Choose a file to create a new one.'
       end
       @model.active_view.invalidate
     rescue StandardError => err
@@ -2303,20 +2306,20 @@ module EXDPowerBar
 
     def apply_round(active, r_inch, seg, sty, allow_coalesce)
       if @mode == :create
-        raise 'Klik garis edge sudut pada model terlebih dahulu.' if @round_targets.empty?
+        raise 'Click a corner edge in the model first.' if @round_targets.empty?
 
         @op_started = false
         @model.start_operation('EXD Round Corner', true)
         @op_started = true
         new_ids = @round_targets.map do |info|
           fresh = if info[:kind] == :edge_3d
-                    raise 'Salah satu edge tidak lagi valid.' unless info[:edge].valid?
+                    raise 'One of the edges no longer exists.' unless info[:edge].valid?
 
                     RoundGeometry.analyze_edge_3d(info[:edge]) || raise('Geometri edge berubah.')
                   else
-                    raise 'Salah satu sudut tidak lagi valid.' unless info[:vertex].valid?
+                    raise 'One of the corners no longer exists.' unless info[:vertex].valid?
 
-                    RoundGeometry.analyze_corner_2d(info[:vertex]) || raise('Geometri sudut berubah.')
+                    RoundGeometry.analyze_corner_2d(info[:vertex]) || raise('The corner geometry changed.')
                   end
           RoundGeometry.apply_curve(active, fresh, r_inch, seg, sty)
         end
@@ -2326,9 +2329,9 @@ module EXDPowerBar
         @model.selection.clear
         @coalesce_key = [:round, new_ids]
         enter_round_edit(new_ids)
-        show_dialog_message("Berhasil! #{new_ids.size} sudut dilengkungkan (bisa diubah lagi).", false)
+        show_dialog_message("Rounded #{new_ids.size} #{new_ids.size == 1 ? 'corner' : 'corners'}. You can still change them here.", false)
       elsif @mode == :edit
-        raise 'Tidak ada curve aktif untuk diubah.' if @round_edit_ids.empty?
+        raise 'Nothing to update.' if @round_edit_ids.empty?
 
         coalesce = allow_coalesce && (@coalesce_key == [:round, @round_edit_ids])
         @op_started = false
@@ -2340,18 +2343,18 @@ module EXDPowerBar
 
         @coalesce_key = [:round, updated]
         enter_round_edit(updated)
-        show_dialog_message('Nilai Round diperbarui!', false)
+        show_dialog_message('Corner updated.', false)
       else
-        raise 'Klik garis edge sudut pada model terlebih dahulu.'
+        raise 'Click a corner edge in the model first.'
       end
     end
 
     def apply_bevel(active, r_inch, seg, sty, allow_coalesce)
       if @mode == :create
-        raise 'Pilih edge, loop kurva, atau face terlebih dahulu.' unless @bevel_plan && !@bevel_edges.empty?
+        raise 'Select an edge, loop or face first.' unless @bevel_plan && !@bevel_edges.empty?
 
         fresh_plan = BevelGeometry.analyze_selection(@bevel_edges)
-        raise 'Geometri edge yang dipilih tidak lagi valid.' unless fresh_plan
+        raise 'The selected edges no longer exist.' unless fresh_plan
 
         @op_started = false
         @model.start_operation('EXD Round Bevel', true)
@@ -2363,9 +2366,9 @@ module EXDPowerBar
         @model.selection.clear
         @coalesce_key = [:bevel, [bid]]
         enter_bevel_edit([bid])
-        show_dialog_message("Berhasil! #{fresh_plan[:edges].size} edge dibevel (bisa diubah lagi).", false)
+        show_dialog_message("Rounded #{fresh_plan[:edges].size} #{fresh_plan[:edges].size == 1 ? 'edge' : 'edges'}. You can still change them here.", false)
       elsif @mode == :edit
-        raise 'Tidak ada bevel aktif untuk diubah.' if @bevel_edit_ids.empty?
+        raise 'Nothing to update.' if @bevel_edit_ids.empty?
 
         coalesce = allow_coalesce && (@coalesce_key == [:bevel, @bevel_edit_ids])
         @op_started = false
@@ -2377,18 +2380,18 @@ module EXDPowerBar
 
         @coalesce_key = [:bevel, updated]
         enter_bevel_edit(updated)
-        show_dialog_message('Nilai Bevel diperbarui!', false)
+        show_dialog_message('Edges updated.', false)
       else
-        raise 'Pilih edge, loop kurva, atau face terlebih dahulu.'
+        raise 'Select an edge, loop or face first.'
       end
     end
 
     def apply_jpp(active, d_inch, allow_coalesce)
       if @mode == :create
-        raise 'Pilih minimal 1 face atau permukaan lengkung terlebih dahulu.' unless @jpp_plan && !@jpp_faces.empty?
+        raise 'Select at least one face or curved surface first.' unless @jpp_plan && !@jpp_faces.empty?
 
         fresh_plan = JppGeometry.analyze_faces(@jpp_faces)
-        raise 'Permukaan yang dipilih tidak lagi valid.' unless fresh_plan
+        raise 'The selected faces no longer exist.' unless fresh_plan
 
         @op_started = false
         @model.start_operation('EXD Joint Push Pull', true)
@@ -2400,9 +2403,9 @@ module EXDPowerBar
         @model.selection.clear
         @coalesce_key = [:jpp, [jid]]
         enter_jpp_edit([jid])
-        show_dialog_message("Berhasil! #{fresh_plan[:faces].size} face di-Joint Push Pull (bisa diubah lagi).", false)
+        show_dialog_message("Pushed #{fresh_plan[:faces].size} #{fresh_plan[:faces].size == 1 ? 'face' : 'faces'}. You can still change them here.", false)
       elsif @mode == :edit
-        raise 'Tidak ada hasil JPP aktif untuk diubah.' if @jpp_edit_ids.empty?
+        raise 'Nothing to update.' if @jpp_edit_ids.empty?
 
         coalesce = allow_coalesce && (@coalesce_key == [:jpp, @jpp_edit_ids])
         @op_started = false
@@ -2416,9 +2419,9 @@ module EXDPowerBar
 
         @coalesce_key = [:jpp, updated]
         enter_jpp_edit(updated)
-        show_dialog_message('Nilai Joint Push Pull diperbarui!', false)
+        show_dialog_message('Push/pull updated.', false)
       else
-        raise 'Pilih face atau permukaan terlebih dahulu.'
+        raise 'Select a face or surface first.'
       end
     end
 
@@ -2428,7 +2431,7 @@ module EXDPowerBar
       active = @model.active_entities
       if @tab == 'vector' && @vec_edit_group && @vec_edit_group.valid?
         @op_started = false
-        @model.start_operation('Hapus Vector 3D', true)
+        @model.start_operation('Delete EXD Vector 3D', true)
         @op_started = true
         active.erase_entities(@vec_edit_group)
         dict = active.parent.attribute_dictionary(VectorGeometry::DICT_STORE, false)
@@ -2441,7 +2444,7 @@ module EXDPowerBar
         @vec_edit_group = nil
         @mode = @vec_parsed ? :create : :pick
         sync_dialog
-        show_dialog_message('Objek Vector 3D dihapus (file masih siap dibuat ulang).', false)
+        show_dialog_message('3D object deleted. The file is still loaded if you want to create it again.', false)
       elsif @tab == 'round' && !@round_edit_ids.empty?
         @op_started = false
         @model.start_operation('Reset EXD Round', true)
@@ -2462,7 +2465,7 @@ module EXDPowerBar
 
         @coalesce_key = nil
         restored.empty? ? clear_targets : enter_round_create(restored, auto_radius: false)
-        show_dialog_message('Sudut dikembalikan ke bentuk tajam.', false)
+        show_dialog_message('Corners are sharp again.', false)
       elsif @tab == 'bevel' && !@bevel_edit_ids.empty?
         @op_started = false
         @model.start_operation('Reset EXD Bevel', true)
@@ -2473,7 +2476,7 @@ module EXDPowerBar
 
         @coalesce_key = nil
         restored_edges.empty? ? clear_targets : set_bevel_edges(restored_edges, auto_radius: false)
-        show_dialog_message('Tepi dikembalikan ke sudut tajam.', false)
+        show_dialog_message('Edges are sharp again.', false)
       elsif @tab == 'jpp' && !@jpp_edit_ids.empty?
         @op_started = false
         @model.start_operation('Reset EXD JPP', true)
@@ -2484,7 +2487,7 @@ module EXDPowerBar
 
         @coalesce_key = nil
         restored_faces.empty? ? clear_targets : set_jpp_faces(restored_faces)
-        show_dialog_message('Permukaan dikembalikan ke bentuk semula.', false)
+        show_dialog_message('Faces are back to how they were.', false)
       elsif @tab == 'bend' && @bend_edit_id && @bend_target && @bend_target.valid?
         @op_started = false
         @model.start_operation('Reset EXD Bend', true)
@@ -2495,10 +2498,10 @@ module EXDPowerBar
 
         @coalesce_key = nil
         set_bend_target(ent)
-        show_dialog_message('Objek dikembalikan ke bentuk lurus semula.', false)
+        show_dialog_message('The object is straight again.', false)
       elsif @tab == 'dim' && @dim_edit_group && @dim_edit_group.valid?
         @op_started = false
-        @model.start_operation('Hapus EXD Dimensi', true)
+        @model.start_operation('Delete EXD dimensions', true)
         @op_started = true
         if @dim_edit_group.respond_to?(:erase!)
           @dim_edit_group.erase!
@@ -2511,7 +2514,7 @@ module EXDPowerBar
         @op_started = false
 
         clear_targets
-        show_dialog_message('Grup dimensi berhasil dihapus.', false)
+        show_dialog_message('Dimensions deleted.', false)
       end
 
       @model.active_view.invalidate
