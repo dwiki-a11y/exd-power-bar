@@ -733,6 +733,7 @@ module EXDPowerBar
       pending_caps = []
       keep_cap_stubs = []
       cap_wedge_faces = []
+      cap_props = []
 
       plan[:vert_edges].each do |v, inc|
         next unless inc.size == 1
@@ -749,6 +750,9 @@ module EXDPowerBar
         raise 'Couldn’t create the bevel ends.' if arc_edges.any?(&:nil?)
 
         cap_arcs.concat(arc_edges)
+        if cap && cap.valid?
+          cap_props << { arcs: arc_edges, mat: cap.material, bmat: cap.back_material, layer: cap.layer }
+        end
         existed_a = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.first) < 1.0e-3 }
         existed_b = v.edges.find { |e| e != ed && e.other_vertex(v).position.distance(pts.last) < 1.0e-3 }
         s_a = existed_a || entities.add_line(v_pos, pts.first)
@@ -1013,6 +1017,11 @@ module EXDPowerBar
         end
       end
 
+      # Step 5: Close any end-cap face that SketchUp failed to re-split.
+      # On faceted (curved) walls the cap arc sometimes doesn't split the cap face; erasing the
+      # corner stubs then deletes the whole cap and leaves a hole at the end of the bevel.
+      heal_cap_holes(entities, cap_props)
+
       # Tag all generated edges
       rail_a_edges.each do |eid, ed|
         tag_entity(ed, bevel_id, 'rail_a')
@@ -1046,6 +1055,33 @@ module EXDPowerBar
       })
 
       bevel_id
+    end
+
+    # Re-create missing faces bounded by cap arcs (edges left with a single face) and orient them
+    # consistently with their neighbours so the solid stays closed.
+    def heal_cap_holes(entities, cap_props)
+      cap_props.each do |cp|
+        created = []
+        cp[:arcs].each do |ed|
+          next unless ed && ed.valid? && ed.faces.size == 1
+
+          before = ed.faces.dup
+          ed.find_faces
+          created.concat(ed.faces - before) if ed.valid?
+        end
+        created.uniq.select(&:valid?).each do |nf|
+          ref = nf.edges.find { |e| e.faces.size == 2 && !created.include?((e.faces - [nf]).first) }
+          if ref
+            other = (ref.faces - [nf]).first
+            nf.reverse! if ref.reversed_in?(nf) == ref.reversed_in?(other)
+          end
+          nf.material = cp[:mat] if cp[:mat]
+          nf.back_material = cp[:bmat] if cp[:bmat]
+          nf.layer = cp[:layer] if cp[:layer]
+        end
+      end
+    rescue StandardError
+      nil
     end
 
     def restore_bevel(entities, bevel_id)

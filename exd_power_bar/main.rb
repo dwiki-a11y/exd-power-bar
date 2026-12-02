@@ -142,7 +142,7 @@ module EXDPowerBar
     cmd_update = UI::Command.new('Update EXD Power Bar') { EXDPowerBar::Updater.run_toolbar_update }
     cmd_update.tooltip = 'Update EXD Power Bar'
     cmd_update.status_bar_text = 'Check for a new version and install it.'
-    cmd_update.menu_text = 'Cek & Install Update'
+    cmd_update.menu_text = 'Check for updates'
     u24 = File.join(icons_dir, 'update_24.png')
     u32 = File.join(icons_dir, 'update_32.png')
     cmd_update.small_icon = u24 if File.exist?(u24)
